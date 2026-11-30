@@ -16,7 +16,8 @@ async function getHandler(req) {
       (SELECT max(l.body->>'date') FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted) AS last,
       (SELECT max(s."updatedAt") FROM neon_auth.session s WHERE s."userId" = u.id) AS seen
     FROM neon_auth."user" u ORDER BY u."createdAt"`;
-  return json({ me: g.uid, signupOpen: await getSetting('signup_open', true), users });
+  const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
+  return json({ me: g.uid, signupOpen: await getSetting('signup_open', true), users, messages });
 }
 
 // { action: 'role', id, role: 'admin' | 'user' }  ou  { action: 'signup', open: boolean }
@@ -35,6 +36,11 @@ async function postHandler(req) {
     await sql`INSERT INTO ft_settings (key, value) VALUES ('signup_open', ${JSON.stringify(open)})
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true, signupOpen: open });
+  }
+  if (b.action === 'msgread') {
+    const id = parseInt(b.id); if (!id) return json({ error: 'bad_request' }, 400);
+    await sql`UPDATE ft_messages SET read = ${!!b.read} WHERE id = ${id}`;
+    return json({ ok: true });
   }
   return json({ error: 'bad_action' }, 400);
 }

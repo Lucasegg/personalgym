@@ -13,6 +13,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Ilustrações animadas** de cada padrão de movimento e explicação de séries/RIR.
 - **Tela inicial:** apresentação do app; o interior só abre após login. Ao sair, volta para a tela inicial e os dados locais daquele usuário são apagados do aparelho.
 - **Mudar treino:** liberado ao concluir o bloco indicado; perfil avançado pode mudar a qualquer momento e editar séries/repetições.
+- **Páginas institucionais:** perguntas frequentes, LGPD e direitos do titular, termos de uso, política de privacidade e fale com a equipe (mensagens vão para o painel admin); rodapé com copyright.
+- **Exclusão de conta** pelo próprio usuário (LGPD art. 18), apagando conta, sessões, treinos, avaliações e mensagens.
 - **Conta:** cadastro, login, recuperação de senha por código no e-mail e sincronização entre aparelhos.
 - **Avaliação corporal** (`#corpo`): peso, circunferências e bioimpedância; IMC, cintura/altura, cintura/quadril, % de gordura (bioimpedância ou US Navy), massa magra, FFMI, gasto calórico e proteína, com gráficos de evolução e protocolo de medida.
 - **Painel admin** (`#admin`): lista de usuários, promover/remover admin e abrir/fechar novos cadastros.
@@ -30,6 +32,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - `src/app.html` — código-fonte do app.
 - `src/auth-entry.js` — cliente Neon Auth, empacotado em `auth.js`.
 - `api/_lib/auth.js` — identificação do usuário (JWT ou cookie de sessão), papel de admin e configurações.
+- `api/contact.js` — recebe mensagens do Fale com a equipe (limite por IP, campo-isca anti-robô).
+- `api/account.js` — exclusão definitiva da conta e dos dados do próprio usuário.
 - `api/admin.js` — painel admin (só papel `admin` no Neon Auth).
 - `api/sync.js` — função da Vercel: confere o JWT do Neon Auth e lê/grava `ft_state` e `ft_logs` do próprio usuário.
 - `api/authproxy.js` — proxy do Neon Auth no mesmo domínio (cookies first-party, funciona no Safari); `vercel.json` reescreve `/api/auth/*` para ele.
