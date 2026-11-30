@@ -17,7 +17,7 @@ head = f"""<!doctype html>
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Ficha">
+<meta name="apple-mobile-web-app-title" content="PersonalGym">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png"><link rel="icon" type="image/svg+xml" href="logo.svg">
@@ -31,7 +31,7 @@ sw_reg = """<script>if('serviceWorker' in navigator)addEventListener('load',()=>
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(head + body + sw_reg + '</body>\n</html>\n')
 
 manifest = {
-    "name": "Ficha de Treino", "short_name": "Ficha", "lang": "pt-BR",
+    "name": "PersonalGym · Ficha de Treino", "short_name": "PersonalGym", "lang": "pt-BR",
     "description": "Personal de bolso para a academia",
     "start_url": "./#hoje", "scope": "./", "display": "standalone",
     "background_color": "#f1f3f6", "theme_color": "#ffffff",

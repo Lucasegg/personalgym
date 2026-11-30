@@ -1,4 +1,4 @@
-# Ficha de Treino · personal de bolso
+# PersonalGym · Ficha de Treino
 
 App web para orientar treinos de academia, instalável no celular e funcionando offline.
 
@@ -9,6 +9,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Várias academias:** cada exercício é um padrão de movimento com variações de aparelho; cargas de máquinas e polias ficam guardadas por academia.
 - **Registro de séries** com sugestão de carga (progressão dupla), timer de descanso e check de prontidão.
 - **Progresso:** treinos por semana, carga interna (sRPE), 1RM estimado por exercício, peso corporal e histórico.
+- **Fichas adaptativas:** cada ficha tem seu ciclo (readaptação só após pausa, 4 semanas de evolução, deload). Ao mudar o treino, o app usa o acompanhamento (frequência, esforço, cargas) para ajustar dias, volume, faixa de repetições e exercícios.
+- **Ilustrações animadas** de cada padrão de movimento e explicação de séries/RIR.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
 
 ## Dados e conta
