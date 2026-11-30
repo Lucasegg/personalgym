@@ -1,0 +1,16 @@
+{
+  "name": "personalgym",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "python3 build.py && esbuild src/auth-entry.js --bundle --format=esm --minify --target=es2020 --outfile=auth.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "jose": "^6.0.0"
+  },
+  "devDependencies": {
+    "@neondatabase/auth": "0.6.0-beta",
+    "esbuild": "^0.25.0"
+  }
+}

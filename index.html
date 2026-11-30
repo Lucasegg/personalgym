@@ -270,12 +270,46 @@ function suggest(p,v,reps,w){const id=vid(p,v),eq=EX[p].v[v][1],mach=MACH.includ
 
 // ---------- Persistência ----------
 function persistLocal(){lsSet('ft-state',S);lsSet('ft-logs',LOGS)}
-function saveState(){persistLocal();if(!colRef)return;clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;const body=JSON.parse(JSON.stringify(S));saving=saving.then(()=>colRef.doc('state').set(body)).catch(()=>{})},700)}
-function saveLog(l){persistLocal();if(colRef)saving=saving.then(()=>colRef.doc('log_'+l.id).set(l)).catch(()=>{})}
-function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);persistLocal();if(colRef)saving=saving.then(()=>colRef.doc('log_'+id).delete()).catch(()=>{})}
+function saveState(){S.updatedAt=Date.now();persistLocal();schedSync();if(!colRef)return;clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;const body=JSON.parse(JSON.stringify(S));saving=saving.then(()=>colRef.doc('state').set(body)).catch(()=>{})},700)}
+function saveLog(l){persistLocal();schedSync();if(colRef)saving=saving.then(()=>colRef.doc('log_'+l.id).set(l)).catch(()=>{})}
+function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);S.deleted=[...(S.deleted||[]),id].slice(-500);S.updatedAt=Date.now();persistLocal();schedSync();if(colRef)saving=saving.then(()=>colRef.doc('log_'+id).delete()).catch(()=>{})}
 const saveDraft=()=>lsSet('ft-draft',draft);
+// ---------- Conta e sincronização (versão fora do Claude: Neon Auth + /api/sync) ----------
+const STANDALONE=!window.claude?.use;
+let NA=null,syncT=null;const acct={user:null,busy:false,msg:'',last:0,ready:false};
+async function initNeon(){try{const m=await import('./auth.js');NA=m.auth;const r=await NA.getSession();acct.user=r?.data?.user||null}catch(e){NA=null}acct.ready=true;if(acct.user)await syncAll();else render()}
+function schedSync(){if(!NA||!acct.user)return;clearTimeout(syncT);syncT=setTimeout(syncAll,1500)}
+async function api(method,body){const t=await NA.getJWTToken();if(!t)throw new Error('auth');const r=await fetch('/api/sync',{method,headers:{authorization:'Bearer '+t,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});if(r.status===401)throw new Error('auth');if(!r.ok)throw new Error('http');return r.json()}
+async function syncAll(){if(!NA||!acct.user||acct.busy)return;acct.busy=true;requestRender();
+ try{const sv=await api('GET'),svDel=sv.deleted||[],del=new Set([...(S.deleted||[]),...svDel]),svIds=new Set(sv.logs.map(l=>l.id));
+  const localOnly=LOGS.filter(l=>!svIds.has(l.id)&&!del.has(l.id)),map=new Map();[...sv.logs,...LOGS].forEach(l=>{if(!del.has(l.id))map.set(l.id,l)});
+  let push=false;if(sv.state&&(sv.stateUpdatedAt||0)>(S.updatedAt||0)){S=norm(sv.state);S.updatedAt=sv.stateUpdatedAt}else push=true;
+  S.deleted=[...del].slice(-500);LOGS=[...map.values()];const delNew=[...del].filter(id=>!svDel.includes(id));
+  if(push||localOnly.length||delNew.length){if(!S.updatedAt)S.updatedAt=Date.now();await api('POST',{state:push?S:undefined,stateUpdatedAt:S.updatedAt,logs:localOnly,deleted:delNew})}
+  persistLocal();acct.last=Date.now();acct.msg=''}
+ catch(e){if(e.message==='auth'){acct.user=null;acct.msg='Sua sessão expirou. Entre de novo para sincronizar.'}else acct.msg='Sem conexão agora. Seus treinos ficam no aparelho e sincronizam quando a internet voltar.'}
+ acct.busy=false;requestRender()}
+addEventListener('online',()=>syncAll());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncAll()});
+async function doAuth(kind){const em=$('#aemail').value.trim(),pw=$('#apass').value,nm=($('#aname')?.value||'').trim();
+ if(!/^\S+@\S+\.\S+$/.test(em)){acct.msg='Digite um e-mail válido.';return render()}
+ if(pw.length<8){acct.msg='A senha precisa ter pelo menos 8 caracteres.';return render()}
+ acct.busy=true;acct.msg='';render();
+ try{const r=kind==='signup'?await NA.signUp.email({email:em,password:pw,name:nm||em.split('@')[0]}):await NA.signIn.email({email:em,password:pw});
+  if(r?.error){const c=(r.error.code||'')+' '+(r.error.message||'');acct.msg=/exist/i.test(c)?'Esse e-mail já tem conta. Use "Entrar".':/invalid|credential|password/i.test(c)?'E-mail ou senha incorretos.':'Não deu certo: '+(r.error.message||'tente de novo.');acct.busy=false;return render()}
+  const s2=await NA.getSession();acct.user=s2?.data?.user||r?.data?.user||null}
+ catch(e){acct.msg='Sem conexão com o servidor de login. Tente de novo com internet.'}
+ acct.busy=false;if(acct.user)await syncAll();else render()}
+function acctHTML(){if(!STANDALONE)return'';
+ if(!acct.ready)return `<h2>Conta</h2><p class="small muted">Carregando…</p>`;
+ if(!NA)return `<h2>Conta</h2><p class="small muted">Login indisponível agora (sem internet?). Seus treinos continuam salvos neste aparelho.</p>`;
+ const msg=acct.msg?`<p class="small" style="margin:8px 0 0">${esc(acct.msg)}</p>`:'';
+ if(acct.user)return `<h2>Conta</h2><p class="small" style="margin:0">Conectado como <b>${esc(acct.user.email)}</b>. Seus treinos sincronizam entre celular e computador.</p><p class="small muted" style="margin:4px 0 8px">${acct.busy?'Sincronizando…':acct.last?'Última sincronização: '+new Date(acct.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</p><div class="row"><button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button><button class="btn sm" data-a="logout">Sair</button></div>${msg}`;
+ return `<h2>Conta</h2><p class="small muted" style="margin:0 0 10px">Entre para ter os mesmos treinos no celular e no computador. Sem conta, tudo fica só neste aparelho.</p>
+ <div style="display:grid;gap:8px"><input id="aemail" type="email" autocomplete="email" placeholder="E-mail" aria-label="E-mail"><input id="apass" type="password" autocomplete="current-password" placeholder="Senha (mín. 8 caracteres)" aria-label="Senha"><input id="aname" autocomplete="given-name" placeholder="Seu nome (só para criar conta)" aria-label="Nome"></div>
+ <div class="row" style="margin-top:8px"><button class="btn sm pri ${G[S.perfil.obj].dk?'dark':''}" data-a="login" ${acct.busy?'disabled':''}>Entrar</button><button class="btn sm" data-a="signup" ${acct.busy?'disabled':''}>Criar conta</button></div>${msg}`}
 async function connect(){
- if(!window.claude?.use)return;
+ if(!window.claude?.use){initNeon();return}
  try{const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const uid=user?await user.id():null;if(!db||!uid)return;
   colRef=db.collection('data/users/'+uid);let first=true;
   colRef.onSnapshot(snap=>{let st=null;const lg=[];snap.docs.forEach(d=>{if(d.id==='state')st=d.data();else if(d.id.startsWith('log_'))lg.push(d.data())});
@@ -397,11 +431,11 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
    ${used.length?`<select id="progEx" style="width:100%;margin:8px 0">${used.map(v=>`<option value="${v}" ${v===sel?'selected':''}>${esc(vname(v))}</option>`).join('')}</select><p class="small muted" style="margin:0 0 6px">1RM estimado (fórmula de Epley) da melhor série de cada treino. Pontos de academias diferentes têm cores diferentes.</p><div class="chart" id="chEx"></div><div class="legend" id="gymLeg"></div>`:'<p class="muted small">Sem registros ainda.</p>'}
   </div>
  </div>
- <aside class="side"><div class="panel"><h2>Peso corporal</h2>
+ <aside class="side">${STANDALONE?`<div class="panel" style="margin-bottom:16px">${acctHTML()}</div>`:''}<div class="panel"><h2>Peso corporal</h2>
   <div class="row"><input id="pkg" inputmode="decimal" placeholder="kg" style="width:90px"><input id="pcin" inputmode="decimal" placeholder="cintura cm" style="width:120px"><button class="btn sm" data-a="addpeso">Registrar</button></div>
   ${S.pesos.length?'<div class="chart" id="chPeso" style="height:160px;margin-top:10px"></div>':''}
   ${S.pesos.length?`<p class="small muted">Último: ${S.pesos[S.pesos.length-1].kg} kg em ${fmtD(S.pesos[S.pesos.length-1].d)}. Pese-se em jejum, mesmo horário, e olhe a média da semana.</p>`:'<p class="small muted">Pese-se 2–3× por semana em jejum; a tendência importa mais que o número do dia.</p>'}
-  ${window.claude?.use?'':`<h2 style="margin-top:20px">Backup</h2><p class="small muted" style="margin:0 0 8px">Seus treinos ficam salvos neste aparelho. Baixe um backup de vez em quando e use-o para restaurar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-a="export">Baixar backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restaurar backup<input type="file" id="importf" accept=".json,application/json" hidden></label></div>${importMsg?`<p class="small" style="margin:8px 0 0">${esc(importMsg)}</p>`:''}`}
+  ${window.claude?.use?'':`<h2 style="margin-top:20px">Backup</h2><p class="small muted" style="margin:0 0 8px">Uma cópia dos seus treinos em arquivo. Baixe de vez em quando e use-o para restaurar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-a="export">Baixar backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restaurar backup<input type="file" id="importf" accept=".json,application/json" hidden></label></div>${importMsg?`<p class="small" style="margin:8px 0 0">${esc(importMsg)}</p>`:''}`}
   <h2 style="margin-top:20px">Histórico</h2>
   ${sorted.length?`<ul class="hist">${sorted.slice(0,30).map(l=>`<li><div><b>${fmtD(l.date)} · Treino ${esc(l.letra)} ${esc(l.nome)}</b><div class="small muted">${esc(l.gym||'')} · ${l.dur?l.dur+' min · ':''}esforço ${l.rpe} · ${l.ex.reduce((a,e)=>a+e.sets.length,0)} séries${l.nota?' · '+esc(l.nota):''}</div></div><button class="btn sm" data-a="dellog" data-id="${esc(l.id)}" aria-label="Apagar">${pendingDel===l.id?'Confirmar':'Apagar'}</button></li>`).join('')}</ul>`:'<p class="small muted">Nenhum treino ainda.</p>'}
  </div></aside></div>`}
@@ -464,12 +498,12 @@ let route='hoje',progEx=null,pendingDel=null,needRender=false,importMsg='';
 const VIEWS={hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
 function render(){const g=G[S.perfil.obj];document.documentElement.style.setProperty('--acc',g.c);document.documentElement.style.setProperty('--acct',g.t);document.body.classList.toggle('dk',!!g.dk);
  $('#sub').innerHTML=`<span class="plate"></span>${esc(g.n)} · ${S.perfil.dias}× por semana · ${esc(weekInfo(curWeek()).label)}`;
- $('#status').innerHTML=`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
+ $('#status').innerHTML=STANDALONE?(acct.user?`<a class="pill" href="#progresso" style="text-decoration:none">${acct.busy?'Sincronizando…':acct.msg?'Sincronização pendente':'Sincronizado na conta'}</a>`:`<a class="pill" href="#progresso" style="text-decoration:none">Salvo neste aparelho · Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+route));
  $('#view').innerHTML=VIEWS[route]();charts();needRender=false}
 function requestRender(){const a=document.activeElement;if(a&&a.matches('#view input,#view textarea'))needRender=true;else render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(needRender&&!document.activeElement?.matches('#view input,#view textarea'))render()},50));
-function go(){const h=location.hash.slice(1);route=VIEWS[h]?h:'hoje';render();window.scrollTo(0,0)}
+function go(){const h=location.hash.slice(1);route=VIEWS[h]?h:'hoje';render();window.scrollTo(0,0);if(typeof acct!=='undefined'&&acct.ready&&Date.now()-acct.last>20000)syncAll()}
 addEventListener('hashchange',go);
 const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
 
@@ -498,6 +532,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='addgym'){const n=$('#gymname').value.trim().slice(0,40);if(n&&!S.gyms.includes(n))S.gyms.push(n);if(n)S.gym=n;saveState();render()}
  else if(a==='addpeso'){const kg=parseFloat($('#pkg').value.replace(',','.')),c=parseFloat($('#pcin').value.replace(',','.'));if(kg>20&&kg<400){S.pesos=S.pesos.filter(p=>p.d!==todayISO());S.pesos.push({d:todayISO(),kg,cintura:c||null});S.pesos.sort((x,y)=>x.d.localeCompare(y.d));saveState();render()}}
  else if(a==='dellog'){const id=b.dataset.id;if(pendingDel===id){delLog(id);pendingDel=null}else pendingDel=id;render()}
+ else if(a==='login'||a==='signup'){doAuth(a)}
+ else if(a==='logout'){NA.signOut().catch(()=>{});acct.user=null;acct.msg='Você saiu. Os treinos continuam neste aparelho.';render()}
+ else if(a==='syncnow'){syncAll()}
  else if(a==='export'){const blob=new Blob([JSON.stringify({app:'ficha-treino',v:1,data:todayISO(),state:S,logs:LOGS},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=u;ln.download='ficha-treino-backup-'+todayISO()+'.json';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);importMsg='Backup baixado.';render()}
  else if(a==='t-15'){tEnd-=15000;tick()}else if(a==='t+15'){tEnd+=15000;tick()}else if(a==='t-stop'){$('#timer').hidden=true;clearInterval(tInt)}});
 

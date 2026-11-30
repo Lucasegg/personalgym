@@ -11,14 +11,21 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Progresso:** treinos por semana, carga interna (sRPE), 1RM estimado por exercício, peso corporal e histórico.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
 
-## Dados
+## Dados e conta
 
-Tudo fica salvo no navegador do aparelho (localStorage). Use **Progresso → Baixar backup** de vez em quando; o mesmo arquivo restaura os dados ou passa para outro aparelho.
+- Sem conta, tudo fica salvo no aparelho (localStorage) e o app funciona offline.
+- Com conta (**Progresso → Conta**), os treinos sincronizam entre aparelhos: login por e-mail e senha no **Neon Auth**, dados no **Neon Postgres** (São Paulo).
+- **Progresso → Baixar backup** gera um arquivo JSON que restaura os dados a qualquer momento.
 
 ## Estrutura
 
 - `src/app.html` — código-fonte do app.
-- `build.py` — gera `index.html` (PWA) na raiz a partir do fonte: `python3 build.py`.
+- `src/auth-entry.js` — cliente Neon Auth, empacotado em `auth.js`.
+- `api/sync.js` — função da Vercel: confere o JWT do Neon Auth e lê/grava `ft_state` e `ft_logs` do próprio usuário.
+- `vercel.json` — região `gru1` e proxy `/api/auth/*` para o Neon Auth (cookies no mesmo domínio).
+- Variáveis na Vercel: `DATABASE_URL`, `NEON_AUTH_JWKS_URL`.
+- `npm run bundle` — regera `index.html`, `sw.js`, manifest e `auth.js`.
+- `build.py` — gera `index.html` (PWA) na raiz a partir do fonte.
 - `index.html`, `manifest.webmanifest`, `sw.js`, ícones — site estático publicado na Vercel.
 
 Não substitui avaliação médica ou de um profissional de educação física presencial.

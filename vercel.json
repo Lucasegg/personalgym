@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["gru1"],
+  "rewrites": [
+    { "source": "/api/auth/:path*", "destination": "https://ep-ancient-frog-b6unplsf.neonauth.c-2.sa-east-1.aws.neon.tech/neondb/auth/:path*" }
+  ],
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}
