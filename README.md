@@ -1,0 +1,24 @@
+# Ficha de Treino · personal de bolso
+
+App web para orientar treinos de academia, instalável no celular e funcionando offline.
+
+- **Objetivos:** sair do sedentarismo, ganhar massa, definir, ganhar força e ganhar resistência.
+- **Volta após pausa:** fase de readaptação (2–4 semanas) com volume de ~50% subindo e esforço longe da falha.
+- **Ciclo:** blocos de 4 semanas com progressão e 1 semana de recuperação (deload).
+- **Divisão automática** pelos dias por semana (corpo inteiro, superiores/inferiores, empurrar/puxar/pernas).
+- **Várias academias:** cada exercício é um padrão de movimento com variações de aparelho; cargas de máquinas e polias ficam guardadas por academia.
+- **Registro de séries** com sugestão de carga (progressão dupla), timer de descanso e check de prontidão.
+- **Progresso:** treinos por semana, carga interna (sRPE), 1RM estimado por exercício, peso corporal e histórico.
+- **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
+
+## Dados
+
+Tudo fica salvo no navegador do aparelho (localStorage). Use **Progresso → Baixar backup** de vez em quando; o mesmo arquivo restaura os dados ou passa para outro aparelho.
+
+## Estrutura
+
+- `src/app.html` — código-fonte do app.
+- `build.py` — gera `index.html` (PWA) na raiz a partir do fonte: `python3 build.py`.
+- `index.html`, `manifest.webmanifest`, `sw.js`, ícones — site estático publicado na Vercel.
+
+Não substitui avaliação médica ou de um profissional de educação física presencial.
