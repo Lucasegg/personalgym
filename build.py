@@ -14,13 +14,13 @@ head = f"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 {title}
 <meta name="description" content="Personal de bolso: plano de treino por objetivo, readaptação após pausa, registro de séries e progresso.">
-<meta name="theme-color" content="#d9312b">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ficha">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="favicon.png"><link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>html{{-webkit-text-size-adjust:100%}}:root{{padding:env(safe-area-inset-top,0px) 0 0}}body{{margin:0}}img{{max-width:100%}}</style>
 </head>
@@ -34,7 +34,7 @@ manifest = {
     "name": "Ficha de Treino", "short_name": "Ficha", "lang": "pt-BR",
     "description": "Personal de bolso para a academia",
     "start_url": "./#hoje", "scope": "./", "display": "standalone",
-    "background_color": "#ffffff", "theme_color": "#d9312b",
+    "background_color": "#f1f3f6", "theme_color": "#ffffff",
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
         {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
