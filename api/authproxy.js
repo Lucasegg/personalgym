@@ -7,7 +7,11 @@ const DROP_RES = ['set-cookie', 'content-encoding', 'content-length', 'transfer-
 async function handler(req) {
   if (!UPSTREAM) return Response.json({ error: 'auth_not_configured' }, { status: 500 });
   const url = new URL(req.url);
-  const sub = url.pathname.replace(/^\/api\/auth/, '');
+  // vercel.json reescreve /api/auth/<caminho> para /api/authproxy?__p=<caminho>
+  const p = url.searchParams.get('__p') || '';
+  url.searchParams.delete('__p');
+  if (!/^[A-Za-z0-9._\-\/]*$/.test(p) || p.includes('..')) return Response.json({ error: 'bad_path' }, { status: 400 });
+  const sub = p ? '/' + p.replace(/^\/+/, '') : '';
   const headers = new Headers();
   for (const k of FWD_REQ) { const v = req.headers.get(k); if (v) headers.set(k, v); }
   const ip = req.headers.get('x-forwarded-for');
