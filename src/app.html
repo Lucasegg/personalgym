@@ -75,8 +75,10 @@ main{padding-block:20px 40px}
 .cal i.o{background:var(--mute);border-color:var(--mute)}
 .cal i.t{outline:2px solid var(--ink);outline-offset:1px}
 .cal i.f{opacity:.3}
-.kpis-c{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:900px){.kpis-c{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.kpis.kpis-c{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.kpis.kpis-c{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.estv{font:500 12px Inter,sans-serif;color:var(--acct)}
+.estv.me{color:var(--grn)}
 .kpi.mt b small{font:600 15px Inter,sans-serif;color:var(--mute);margin-left:3px}
 .kpi .src{font-style:normal;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 6px;margin-left:4px}
 .kpi .st{display:inline-block;font-style:normal;font:600 12px Inter,sans-serif;border-radius:99px;padding:2px 8px;margin:2px 0 6px}
@@ -777,7 +779,7 @@ const GC=['var(--acc)','var(--blue)','var(--yel)','var(--grn)','var(--teal)','va
 function charts(){chartWeeks();
  const el=$('#chEx');if(el){const sel=$('#progEx').value;progEx=sel;const gyms=[];const pts=[...LOGS].sort((a,b)=>a.date.localeCompare(b.date)).flatMap(l=>{const e=l.ex.find(x=>x.v===sel);if(!e||!e.sets.length)return[];const best=Math.max(...e.sets.map(s=>(+s.kg||0)*(1+Math.min(+s.r||0,15)/30)));if(!best)return[];if(!gyms.includes(l.gym))gyms.push(l.gym);return [{t:new Date(l.date),d:l.date,y:best,g:l.gym}]});
   lineChart(el,pts,'kg',p=>GC[gyms.indexOf(p.g)%GC.length]);$('#gymLeg').innerHTML=gyms.map((g,i)=>`<span><i style="background:${GC[i%GC.length]};border-radius:50%"></i>${esc(g||'—')}</span>`).join('')}
- const ec=$('#chCorpo');if(ec){const m=MET.find(x=>x[0]===corpoMetric);lineChart(ec,corpoSeries(corpoMetric),m?m[2]:'')}}
+ if(route==='corpo')liveEst();const ec=$('#chCorpo');if(ec){const m=MET.find(x=>x[0]===corpoMetric);lineChart(ec,corpoSeries(corpoMetric),m?m[2]:'')}}
 
 // ---------- Avaliação corporal ----------
 // Referências: OMS (IMC; cintura e RCQ, 2008), Ashwell 2010/2012 (cintura/altura 0,5), Hodgdon & Beckett 1984 (US Navy),
@@ -788,13 +790,29 @@ const idade=()=>{const y=+S.perfil.nasc;return y>1900?new Date().getFullYear()-y
 function navyBF(a,alt,sexo){if(!alt||!a.cintura||!a.pescoco)return null;const L=Math.log10;
  if(sexo==='f'){if(!a.quadril)return null;const v=a.cintura+a.quadril-a.pescoco;return v>0?495/(1.29579-.35004*L(v)+.221*L(alt))-450:null}
  const v=a.cintura-a.pescoco;return v>0?495/(1.0324-.19077*L(v)+.15456*L(alt))-450:null}
-function calc(a){const alt=+S.perfil.altura||null,sx=S.perfil.sexo,m=alt?alt/100:null,r={};
+// Estimativas sem aparelho: Deurenberg 1991 (% gordura pelo IMC), Lee et al. 2000 (massa muscular esquelética),
+// Watson 1980 (água corporal total), Mifflin-St Jeor 1990 / Katch-McArdle (TMB). Valor medido sempre tem prioridade.
+function calc(a){const alt=+S.perfil.altura||null,sx=S.perfil.sexo,m=alt?alt/100:null,id=idade(),r={},male=sx==='m'?1:0;
  r.imc=a.peso&&m?a.peso/(m*m):null;r.rce=a.cintura&&alt?a.cintura/alt:null;r.rcq=a.cintura&&a.quadril?a.cintura/a.quadril:null;
- r.bfSrc=a.gordura?'bio':null;r.bf=a.gordura||null;if(!r.bf){const n=navyBF(a,alt,sx);if(n&&n>2&&n<70){r.bf=n;r.bfSrc='fita'}}
+ r.bfSrc=a.gordura?'bio':null;r.bf=a.gordura||null;
+ if(!r.bf){const n=navyBF(a,alt,sx);if(n&&n>2&&n<70){r.bf=n;r.bfSrc='fita'}}
+ if(!r.bf&&r.imc&&id&&sx){const d=1.2*r.imc+.23*id-10.8*male-5.4;if(d>2&&d<70){r.bf=d;r.bfSrc='imc'}}
  if(r.bf&&a.peso){r.mg=a.peso*r.bf/100;r.mlg=a.peso-r.mg}
  if(r.mlg&&m){r.ffmi=r.mlg/(m*m);r.ffmiN=r.ffmi+6.1*(1.8-m)}
- const id=idade();r.tmb=a.tmb||(r.mlg?370+21.6*r.mlg:(a.peso&&alt&&id&&sx?10*a.peso+6.25*alt-5*id+(sx==='f'?-161:5):null));r.tmbSrc=a.tmb?'bio':r.mlg?'katch':r.tmb?'mifflin':null;
+ r.musculo=a.musculo||null;r.musSrc=a.musculo?'bio':null;
+ if(!r.musculo&&a.peso&&m&&id&&sx){const v=.244*a.peso+7.8*m+6.6*male-.098*id-3.3;if(v>5){r.musculo=v;r.musSrc='est'}}
+ r.agua=a.agua||null;r.aguaSrc=a.agua?'bio':null;
+ if(!r.agua&&a.peso&&alt&&id&&sx){const tbw=male?2.447-.09516*id+.1074*alt+.3362*a.peso:-2.097+.1069*alt+.2466*a.peso;const v=tbw/a.peso*100;if(v>20&&v<80){r.agua=v;r.aguaSrc='est'}}
+ const mif=a.peso&&alt&&id&&sx?10*a.peso+6.25*alt-5*id+(sx==='f'?-161:5):null;
+ r.tmb=a.tmb||(r.mlg&&r.bfSrc!=='imc'?370+21.6*r.mlg:mif);r.tmbSrc=a.tmb?'bio':r.mlg&&r.bfSrc!=='imc'?'katch':r.tmb?'mifflin':null;
+ r.visceral=a.visceral||null;
  return r}
+function liveEst(){if(!cform)return;const o={};AF.forEach(([k,t,u,mn,mx])=>{const v=parseFloat(String(cform[k]??'').replace(',','.'));if(!isNaN(v)&&v>=mn&&v<=mx)o[k]=v});
+ const r=calc(o),src={bio:'',fita:'pela fita (US Navy)',imc:'pelo IMC (Deurenberg)'};
+ const set=(k,val,dec,label)=>{const el=document.querySelector(`[data-est="${k}"]`),inp=document.querySelector(`input[data-c="${k}"]`);if(!el)return;const has=String(cform[k]??'').trim()!=='';
+  el.textContent=has?'medido por você':val!=null?`estimado: ${nfmt(val,dec)}${label?' '+label:''}`:'preencha peso e perfil';el.className='estv'+(has?' me':'');if(inp)inp.placeholder=val!=null&&!has?nfmt(val,dec):''};
+ set('gordura',r.bfSrc&&r.bfSrc!=='bio'?r.bf:null,1,r.bfSrc?src[r.bfSrc]:'');set('musculo',r.musSrc==='est'?r.musculo:null,1,'(Lee)');set('agua',r.aguaSrc==='est'?r.agua:null,1,'(Watson)');set('tmb',r.tmbSrc&&r.tmbSrc!=='bio'?r.tmb:null,0,r.tmbSrc==='katch'?'(Katch-McArdle)':'(Mifflin-St Jeor)');
+ const vEl=document.querySelector('[data-est="visceral"]');if(vEl){const has=String(cform.visceral??'').trim()!=='';vEl.textContent=has?'medido por você':'só pela balança de bioimpedância';vEl.className='estv'+(has?' me':'')}}
 // faixas: [limite, rótulo, nível 0 ok / 1 atenção / 2 alto]
 const band=(v,arr)=>{if(v==null)return null;for(const [lim,t,l] of arr)if(v<lim)return {t,l};const z=arr[arr.length-1];return {t:z[3]||z[1],l:z[4]??z[2]}};
 function status(k,v){const sx=S.perfil.sexo;
@@ -816,7 +834,7 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
  let head='Sua avaliação corporal',sub='Registre peso, medidas e, se tiver, os números da bioimpedância. O app calcula os índices e mostra a evolução.';
  if(list.length>=2){const dg=rl.mg!=null&&rf.mg!=null?rl.mg-rf.mg:null,dm=rl.mlg!=null&&rf.mlg!=null?rl.mlg-rf.mlg:null,dp=last.peso&&first.peso?last.peso-first.peso:null;
   head=dg!=null&&dm!=null?`Desde ${fmtD(first.d)}: ${dg<=0?'−':'+'}${nfmt(Math.abs(dg))} kg de gordura, ${dm>=0?'+':'−'}${nfmt(Math.abs(dm))} kg de massa magra`:dp!=null?`Desde ${fmtD(first.d)}: ${dp<=0?'−':'+'}${nfmt(Math.abs(dp))} kg na balança`:head;
-  sub=dg!=null&&dm!=null&&dg<0&&dm>0?'Recomposição corporal: perdendo gordura e ganhando massa magra ao mesmo tempo.':`${list.length} avaliações registradas. Compare sempre nas mesmas condições.`;if(rl.bfSrc&&rf.bfSrc&&rl.bfSrc!==rf.bfSrc)sub+=' Atenção: a primeira avaliação usou '+(rf.bfSrc==='bio'?'bioimpedância':'fita')+' e a última '+(rl.bfSrc==='bio'?'bioimpedância':'fita')+'; métodos diferentes, compare com cautela.'}
+  sub=dg!=null&&dm!=null&&dg<0&&dm>0?'Recomposição corporal: perdendo gordura e ganhando massa magra ao mesmo tempo.':`${list.length} avaliações registradas. Compare sempre nas mesmas condições.`;if(rl.bfSrc&&rf.bfSrc&&rl.bfSrc!==rf.bfSrc){const nm=x=>x==='bio'?'bioimpedância':x==='fita'?'fita':'estimativa pelo IMC';sub+=' Atenção: o % de gordura da primeira avaliação veio de '+nm(rf.bfSrc)+' e o da última de '+nm(rl.bfSrc)+'; métodos diferentes, compare com cautela.'}}
  if(!cform)cform={d:todayISO()};
  const card=(k,label,val,unit,ref,src)=>{const st=status(k,k==='cintura'?last?.cintura:val);return `<div class="kpi mt"><span>${label}${src?` <i class="src">${src}</i>`:''}</span><b>${val==null?'—':nfmt(val,k==='rce'||k==='rcq'?2:k==='visceral'?0:1)}<small>${val==null?'':unit}</small></b>${st?`<em class="st ${LV[st.l]}">${st.t}</em>`:''}<span class="ref">${ref}</span></div>`};
  const id=idade(),fat=P.dias>=6?1.725:P.dias>=4?1.55:1.375,get=rl.tmb?rl.tmb*fat:null,goal=P.obj;
@@ -828,19 +846,21 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
   ${card('imc','IMC',rl.imc,'','OMS: 18,5–24,9 adequado. Superestima quem tem muita massa muscular.')}
   ${card('rce','Cintura ÷ altura',rl.rce,'','Abaixo de 0,5 = menor risco cardiometabólico (Ashwell).')}
   ${card('cintura','Cintura',last?.cintura,' cm',P.sexo==='f'?'OMS: risco a partir de 80 cm; alto a partir de 88.':'OMS: risco a partir de 94 cm; alto a partir de 102.')}
-  ${card('bf','Gordura corporal',rl.bf,'%','Faixas de referência ACE. Compare com você mesmo, não com outros aparelhos.',rl.bfSrc==='bio'?'bioimpedância':rl.bfSrc==='fita'?'estimada pela fita':'')}
+  ${card('bf','Gordura corporal',rl.bf,'%',rl.bfSrc==='imc'?'Estimativa pelo IMC: costuma exagerar em quem treina. Meça cintura e pescoço para uma estimativa melhor.':'Faixas de referência ACE. Compare com você mesmo, não com outros aparelhos.',rl.bfSrc==='bio'?'bioimpedância':rl.bfSrc==='fita'?'estimada pela fita':rl.bfSrc==='imc'?'estimada pelo IMC':'')}
   ${card('mlg','Massa livre de gordura',rl.mlg,' kg','Tudo que não é gordura: músculo, ossos, órgãos e água. É o que você quer ver subir.')}
   ${card('ffmiN','FFMI',rl.ffmiN,'','Massa magra relativa à altura (Kouri, 1995). Média masculina ~19–20; feminina ~15–17.')}
   ${card('rcq','Cintura ÷ quadril',rl.rcq,'',P.sexo==='f'?'OMS: risco aumentado a partir de 0,85.':'OMS: risco aumentado a partir de 0,90.')}
-  ${card('visceral','Gordura visceral',last?.visceral,'','Escala da balança de bioimpedância: até 9 costuma ser adequado.','bioimpedância')}
+  ${card('musculo','Massa muscular esquelética',rl.musculo,' kg','Músculos ligados ao esqueleto. Suba com treino e proteína.',rl.musSrc==='bio'?'bioimpedância':rl.musSrc?'estimada (Lee, 2000)':'')}
+  ${card('agua','Água corporal',rl.agua,'%','Homens ~50–65%, mulheres ~45–60%. Varia com hidratação.',rl.aguaSrc==='bio'?'bioimpedância':rl.aguaSrc?'estimada (Watson)':'')}
+  ${last?.visceral?card('visceral','Gordura visceral',last.visceral,'','Escala da balança: até 9 costuma ser adequado.','bioimpedância'):`<div class="kpi mt"><span>Gordura visceral</span><b>—</b><span class="ref">Só a balança de bioimpedância mede. Sem ela, use a cintura ÷ altura como indicador de gordura abdominal.</span></div>`}
  </div>
  <div class="grid2"><div>
   <div class="panel" style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><h3>Evolução</h3><select id="cmet" aria-label="Indicador">${MET.map(([k,t])=>`<option value="${k}" ${k===corpoMetric?'selected':''}>${t}</option>`).join('')}</select></div>
    ${corpoSeries(corpoMetric).length?`<div class="chart" id="chCorpo"></div>`:`<p class="small muted" style="margin:10px 0 0">Ainda sem dados desse indicador. Registre uma avaliação ao lado.</p>`}</div>
-  <div class="panel" style="margin-bottom:16px"><h3>Energia e proteína</h3>${get?`<p style="margin:8px 0 4px">Metabolismo basal: <b>${nfmt(rl.tmb,0)} kcal</b> <span class="small muted">(${rl.tmbSrc==='bio'?'da bioimpedância':rl.tmbSrc==='katch'?'Katch-McArdle, pela massa magra':'Mifflin-St Jeor'})</span></p><p style="margin:0 0 4px">Gasto diário estimado com ${P.dias} treinos/semana: <b>${nfmt(get,0)} kcal</b></p><p style="margin:0 0 4px">Para <b>${esc(G[goal].n.toLowerCase())}</b>: <b>${nfmt(kcal[0],0)}–${nfmt(kcal[1],0)} kcal/dia</b></p>`:'<p class="small muted">Preencha perfil e peso para estimar.</p>'}
+  <div class="panel" style="margin-bottom:16px"><h3>Energia e proteína</h3>${get?`<p style="margin:8px 0 4px">Metabolismo basal: <b>${nfmt(rl.tmb,0)} kcal</b> <span class="small muted">(${rl.tmbSrc==='bio'?'da bioimpedância':rl.tmbSrc==='katch'?'Katch-McArdle, pela massa magra':'Mifflin-St Jeor, por peso, altura e idade'})</span></p><p style="margin:0 0 4px">Gasto diário estimado com ${P.dias} treinos/semana: <b>${nfmt(get,0)} kcal</b></p><p style="margin:0 0 4px">Para <b>${esc(G[goal].n.toLowerCase())}</b>: <b>${nfmt(kcal[0],0)}–${nfmt(kcal[1],0)} kcal/dia</b></p>`:'<p class="small muted">Preencha perfil e peso para estimar.</p>'}
    ${pw?`<p style="margin:0">Proteína: <b>${nfmt(pw*1.6,0)}–${nfmt(pw*2.2,0)} g/dia</b> <span class="small muted">(1,6–2,2 g/kg, Morton et al., 2018)</span></p>`:''}
    <p class="small muted" style="margin:8px 0 0">Estimativas para orientar, não prescrição. Um nutricionista ajusta isso ao seu caso.</p></div>
-  <div class="panel"><h3>Histórico de avaliações</h3>${list.length?`<div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:8px"><thead><tr style="text-align:left;color:var(--mute)"><th style="padding:6px 4px">Data</th><th>Peso</th><th>% gord.</th><th>M. magra</th><th>Cintura</th><th></th></tr></thead><tbody>${list.map(a=>{const r=calc(a);return `<tr style="border-top:1px solid var(--line)"><td data-l="Data" style="padding:8px 4px">${fmtD(a.d)}${a.gordura?' <span class="tag">bio</span>':''}</td><td data-l="Peso">${nfmt(a.peso)}</td><td data-l="% gordura">${nfmt(r.bf)}</td><td data-l="Massa magra">${nfmt(r.mlg)}</td><td data-l="Cintura">${nfmt(a.cintura)}</td><td data-l=""><button class="btn sm" data-a="delaval" data-d="${a.d}">${pendingAval===a.d?'Confirmar':'Apagar'}</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Nenhuma avaliação ainda.</p>'}</div>
+  <div class="panel"><h3>Histórico de avaliações</h3>${list.length?`<div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:8px"><thead><tr style="text-align:left;color:var(--mute)"><th style="padding:6px 4px">Data</th><th>Peso</th><th>% gord.</th><th>M. magra</th><th>Cintura</th><th></th></tr></thead><tbody>${list.map(a=>{const r=calc(a);return `<tr style="border-top:1px solid var(--line)"><td data-l="Data" style="padding:8px 4px">${fmtD(a.d)} <span class="tag">${a.gordura?'bio':r.bfSrc==='fita'?'fita':'estimado'}</span></td><td data-l="Peso">${nfmt(a.peso)}</td><td data-l="% gordura">${nfmt(r.bf)}</td><td data-l="Massa magra">${nfmt(r.mlg)}</td><td data-l="Cintura">${nfmt(a.cintura)}</td><td data-l=""><button class="btn sm" data-a="delaval" data-d="${a.d}">${pendingAval===a.d?'Confirmar':'Apagar'}</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Nenhuma avaliação ainda.</p>'}</div>
  </div>
  <aside class="side"><div class="panel" style="margin-bottom:16px"><h2>Seu perfil</h2><div class="form" style="margin-top:6px;grid-template-columns:repeat(3,minmax(0,1fr))">
    <label class="f">Sexo<select data-p="sexo"><option value="">—</option><option value="m" ${P.sexo==='m'?'selected':''}>Masculino</option><option value="f" ${P.sexo==='f'?'selected':''}>Feminino</option></select></label>
@@ -850,7 +870,7 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
   <div class="panel" style="margin-bottom:16px"><h2>Nova avaliação</h2>
    <label class="f" style="margin-top:6px">Data<input type="date" data-c="d" value="${cform.d}" max="${todayISO()}"></label>
    <h3 style="margin-top:14px;font-size:17px">Balança e fita</h3><div class="form" style="margin-top:6px;grid-template-columns:repeat(2,minmax(0,1fr))">${AF.slice(0,6).map(([k,t,u])=>`<label class="f">${t} (${u})<input data-c="${k}" inputmode="decimal" value="${esc(cform[k]??'')}"></label>`).join('')}</div>
-   <h3 style="margin-top:14px;font-size:17px">Bioimpedância <span class="small muted" style="font:400 13px Inter">(opcional)</span></h3><div class="form" style="margin-top:6px;grid-template-columns:repeat(2,minmax(0,1fr))">${AF.slice(6).map(([k,t,u])=>`<label class="f">${t} (${u})<input data-c="${k}" inputmode="decimal" value="${esc(cform[k]??'')}"></label>`).join('')}</div>
+   <h3 style="margin-top:14px;font-size:17px">Bioimpedância <span class="small muted" style="font:400 13px Inter">(opcional)</span></h3><p class="small muted" style="margin:4px 0 0">Sem aparelho? Deixe em branco: o app estima pelo peso, altura, idade e sexo (e pela fita, se você mediu cintura e pescoço). Tem o resultado da bioimpedância? Digite por cima, porque o valor medido vale mais.</p><div class="form" style="margin-top:6px;grid-template-columns:repeat(2,minmax(0,1fr))">${AF.slice(6).map(([k,t,u])=>`<label class="f">${t} (${u})<input data-c="${k}" inputmode="decimal" value="${esc(cform[k]??'')}"><span class="estv" data-est="${k}"></span></label>`).join('')}</div>
    <button class="btn pri ${G[S.perfil.obj].dk?'dark':''}" style="width:100%;margin-top:12px" data-a="saveaval">Salvar avaliação</button>${cform.msg?`<p class="small" style="margin:8px 0 0">${esc(cform.msg)}</p>`:''}
    <p class="small muted" style="margin:8px 0 0">Sem bioimpedância? Com cintura e pescoço (e quadril, para mulheres) o app estima o % de gordura pela fórmula da Marinha dos EUA.</p></div>
   <div class="panel"><h2>Como medir certo</h2>
@@ -873,7 +893,10 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
     <li>Kyle et al. Bioelectrical impedance analysis, part I: principles and methods. <a href="https://pubmed.ncbi.nlm.nih.gov/15380917/" target="_blank" rel="noopener">Clin Nutr, 2004</a></li>
     <li>Kouri et al. Fat-free mass index in users and nonusers of anabolic-androgenic steroids. Clin J Sport Med, 1995.</li>
     <li>Morton et al. Proteína e ganhos de massa magra com treino: meta-análise. Br J Sports Med, 2018.</li>
-    <li>Mifflin et al. A new predictive equation for resting energy expenditure. Am J Clin Nutr, 1990.</li></ol></details>
+    <li>Mifflin et al. A new predictive equation for resting energy expenditure. Am J Clin Nutr, 1990.</li>
+    <li>Deurenberg, Weststrate, Seidell. Body mass index as a measure of body fatness: age- and sex-specific prediction formulas. Br J Nutr, 1991.</li>
+    <li>Lee et al. Total-body skeletal muscle mass: development and cross-validation of anthropometric prediction models. Am J Clin Nutr, 2000.</li>
+    <li>Watson, Watson, Batt. Total body water volumes for adult males and females estimated from simple anthropometric measurements. Am J Clin Nutr, 1980.</li></ol></details>
  </div></aside></div>`}
 
 // ---------- Tela inicial (antes do login) ----------
@@ -959,7 +982,7 @@ const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.k&&draft){draft.ex[+t.dataset.i].sets[+t.dataset.j][t.dataset.k]=t.value.replace(',','.');saveDraft()}
  if(t.id==='nota'&&draft){draft.nota=t.value;saveDraft()}
- if(t.dataset.c&&cform){cform[t.dataset.c]=t.value}});
+ if(t.dataset.c&&cform){cform[t.dataset.c]=t.value;liveEst()}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
  else if(t.dataset.r){draft.ready[t.dataset.r]=+t.value;saveDraft();render()}
