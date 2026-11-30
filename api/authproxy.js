@@ -1,5 +1,7 @@
 // Proxy do Neon Auth no próprio domínio do app: os cookies de sessão ficam "first-party"
 // (funcionam no Safari/iPhone, que bloqueia cookies de terceiros).
+// Também aplica a regra do admin: cadastros novos podem ser fechados no painel.
+import { getSetting } from './_lib/auth.js';
 const UPSTREAM = process.env.NEON_AUTH_BASE_URL;
 const FWD_REQ = ['content-type', 'cookie', 'origin', 'authorization', 'accept', 'accept-language', 'user-agent', 'referer'];
 const DROP_RES = ['set-cookie', 'content-encoding', 'content-length', 'transfer-encoding', 'connection'];
@@ -12,6 +14,11 @@ async function handler(req) {
   url.searchParams.delete('__p');
   if (!/^[A-Za-z0-9._\-\/]*$/.test(p) || p.includes('..')) return Response.json({ error: 'bad_path' }, { status: 400 });
   const sub = p ? '/' + p.replace(/^\/+/, '') : '';
+  if (sub.startsWith('/sign-up')) {
+    let open = true;
+    try { open = await getSetting('signup_open', true); } catch (e) { console.error('setting_erro', e?.message); }
+    if (open === false) return Response.json({ code: 'SIGNUP_CLOSED', message: 'Novos cadastros estão fechados no momento.' }, { status: 403 });
+  }
   const headers = new Headers();
   for (const k of FWD_REQ) { const v = req.headers.get(k); if (v) headers.set(k, v); }
   const ip = req.headers.get('x-forwarded-for');

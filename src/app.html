@@ -110,6 +110,9 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:600}
 .fx-g{stroke:var(--line);stroke-width:2}
 .figwrap{display:grid;justify-items:center;gap:2px}
 .figwrap small{font-size:11px;color:var(--mute)}
+.figwrap{gap:6px}
+.vlink{font:600 12px/1 Inter,sans-serif;color:var(--acct);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:6px 10px;background:var(--card);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;min-height:28px}
+.vlink:hover{border-color:var(--acct)}
 .rirbox{font-size:14px;margin:0 0 14px}
 .rirbox summary{cursor:pointer;font-weight:600;color:var(--acct)}
 .num{font:700 26px "Barlow Condensed",sans-serif;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:#fff}
@@ -353,6 +356,8 @@ const FIG={
  triceps:{cb:[86,0],a:{H:[63,18],S:[61,31],E:[62,47],W:[72,36],P:[58,62],K:[60,86],A:[58,107],T:[69,107]},b:{H:[63,18],S:[61,31],E:[62,47],W:[66,64],P:[58,62],K:[60,86],A:[58,107],T:[69,107]}},
  core:{a:{H:[22,76],S:[33,80],E:[34,96],W:[46,96],P:[66,83],K:[85,88],A:[103,92],T:[106,97]},b:{H:[22,74],S:[33,78],E:[34,96],W:[46,96],P:[66,80],K:[85,87],A:[103,92],T:[106,97]}}
 };
+const vidURL=n=>'https://www.youtube.com/results?search_query='+encodeURIComponent('como fazer '+n+' execução correta');
+const vidLink=n=>`<a class="vlink" href="${vidURL(n)}" target="_blank" rel="noopener" aria-label="Ver vídeo de ${esc(n)} no YouTube">▶ Ver vídeo</a>`;
 const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
 function figSVG(p,size){const f=FIG[p];if(!f)return '';const A=f.a,B=f.b,mv=!RM&&JSON.stringify(A)!==JSON.stringify(B);
  const an=(attr,v1,v2)=>mv&&v1!==v2?`<animate attributeName="${attr}" values="${v1};${v2};${v2};${v1};${v1}" keyTimes="0;.4;.5;.9;1" dur="2.8s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;0 0 1 1;.45 0 .55 1;0 0 1 1"/>`:'';
@@ -408,9 +413,9 @@ const STANDALONE=!window.claude?.use;
 let NA=null,syncT=null;const acct={user:null,busy:false,msg:'',last:0,ready:false};
 async function initNeon(){try{const m=await import('./auth.js');NA=m.auth;const r=await NA.getSession();acct.user=r?.data?.user||null}catch(e){NA=null}acct.ready=true;if(acct.user)await syncAll();else render()}
 function schedSync(){if(!NA||!acct.user)return;clearTimeout(syncT);syncT=setTimeout(syncAll,1500)}
-async function api(method,body){let t=null;try{t=await NA.getJWTToken()}catch(e){}const h={'content-type':'application/json'};if(t)h.authorization='Bearer '+t;let r;try{r=await fetch('/api/sync',{method,headers:h,credentials:'same-origin',body:body?JSON.stringify(body):undefined})}catch(e){throw new Error('net')}if(r.status===401)throw new Error('auth');if(!r.ok){let d='';try{d=(await r.json()).error||''}catch(e){}const er=new Error('http');er.detail='erro '+r.status+(d?' ('+d+')':'');throw er}return r.json()}
+async function api(method,body,path){let t=null;try{t=await NA.getJWTToken()}catch(e){}const h={'content-type':'application/json'};if(t)h.authorization='Bearer '+t;let r;try{r=await fetch(path||'/api/sync',{method,headers:h,credentials:'same-origin',body:body?JSON.stringify(body):undefined})}catch(e){throw new Error('net')}if(r.status===401)throw new Error('auth');if(!r.ok){let d='';try{d=(await r.json()).error||''}catch(e){}const er=new Error('http');er.detail='erro '+r.status+(d?' ('+d+')':'');throw er}return r.json()}
 async function syncAll(){if(!NA||!acct.user||acct.busy)return;acct.busy=true;requestRender();
- try{const sv=await api('GET'),svDel=sv.deleted||[],del=new Set([...(S.deleted||[]),...svDel]),svIds=new Set(sv.logs.map(l=>l.id));
+ try{const sv=await api('GET');acct.admin=!!sv.isAdmin;const svDel=sv.deleted||[],del=new Set([...(S.deleted||[]),...svDel]),svIds=new Set(sv.logs.map(l=>l.id));
   const localOnly=LOGS.filter(l=>!svIds.has(l.id)&&!del.has(l.id)),map=new Map();[...sv.logs,...LOGS].forEach(l=>{if(!del.has(l.id))map.set(l.id,l)});
   let push=false;if(sv.state&&(sv.stateUpdatedAt||0)>(S.updatedAt||0)){S=norm(sv.state);S.updatedAt=sv.stateUpdatedAt}else push=true;
   S.deleted=[...del].slice(-500);LOGS=[...map.values()];const delNew=[...del].filter(id=>!svDel.includes(id));
@@ -425,8 +430,23 @@ async function doAuth(kind){const em=$('#aemail').value.trim(),pw=$('#apass').va
  if(pw.length<8){acct.msg='A senha precisa ter pelo menos 8 caracteres.';return render()}
  acct.busy=true;acct.msg='';render();
  try{const r=kind==='signup'?await NA.signUp.email({email:em,password:pw,name:nm||em.split('@')[0]}):await NA.signIn.email({email:em,password:pw});
-  if(r?.error){const c=(r.error.code||'')+' '+(r.error.message||'');acct.msg=/exist/i.test(c)?'Esse e-mail já tem conta. Use "Entrar".':/invalid|credential|password/i.test(c)?'E-mail ou senha incorretos.':'Não deu certo: '+(r.error.message||'tente de novo.');acct.busy=false;return render()}
+  if(r?.error){const c=(r.error.code||'')+' '+(r.error.message||'');acct.msg=/SIGNUP_CLOSED|fechad/i.test(c)?'Novos cadastros estão fechados no momento.':/exist/i.test(c)?'Esse e-mail já tem conta. Use "Entrar".':/invalid|credential|password/i.test(c)?'E-mail ou senha incorretos.':'Não deu certo: '+(r.error.message||'tente de novo.');acct.busy=false;return render()}
   const s2=await NA.getSession();acct.user=s2?.data?.user||r?.data?.user||null}
+ catch(e){acct.msg='Sem conexão com o servidor de login. Tente de novo com internet.'}
+ acct.busy=false;if(acct.user)await syncAll();else render()}
+const authErr=(e,fb)=>{const c=((e&&e.code)||'')+' '+((e&&e.message)||'');return /invalid.*otp|otp.*invalid|invalid.*code/i.test(c)?'Código inválido. Confira os números ou peça um novo.':/expired/i.test(c)?'O código expirou. Toque em "Reenviar código".':/too many|attempt|rate/i.test(c)?'Muitas tentativas. Aguarde alguns minutos e tente de novo.':/not.*found|no user/i.test(c)?'Não encontramos conta com esse e-mail.':fb+(e&&e.message?' ('+e.message+')':'')};
+async function resetSend(email){const eo=NA.emailOtp||{};const fn=eo.requestPasswordReset||(NA.forgetPassword&&NA.forgetPassword.emailOtp)||(eo.sendVerificationOtp&&(o=>eo.sendVerificationOtp({...o,type:'forget-password'})));if(!fn)throw new Error('indisponível');return fn({email})}
+async function doReset(step){acct.msg='';if(step===1){const em=($('#remail')?.value||acct.reset.email||'').trim();if(!/^\S+@\S+\.\S+$/.test(em)){acct.msg='Digite um e-mail válido.';return render()}
+  acct.busy=true;render();try{const r=await resetSend(em);if(r&&r.error){acct.msg=authErr(r.error,'Não foi possível enviar o código.')}else{acct.reset={step:2,email:em};acct.msg='Código enviado. Ele vale por alguns minutos.'}}catch(e){acct.msg='Sem conexão com o servidor de login. Tente de novo com internet.'}acct.busy=false;return render()}
+ const code=($('#rcode').value||'').replace(/\D/g,''),pw=$('#rpass').value,pw2=$('#rpass2').value,em=acct.reset.email;
+ if(code.length<4){acct.msg='Digite o código que chegou no seu e-mail.';return render()}
+ if(pw.length<8){acct.msg='A senha nova precisa ter pelo menos 8 caracteres.';return render()}
+ if(pw!==pw2){acct.msg='As duas senhas não são iguais.';return render()}
+ acct.busy=true;render();
+ try{const eo=NA.emailOtp||{};const r=eo.resetPassword?await eo.resetPassword({email:em,otp:code,password:pw}):{error:{message:'indisponível'}};
+  if(r&&r.error){acct.msg=authErr(r.error,'Não foi possível trocar a senha.');acct.busy=false;return render()}
+  const si=await NA.signIn.email({email:em,password:pw});acct.reset=null;
+  if(si&&!si.error){const s2=await NA.getSession();acct.user=s2?.data?.user||si?.data?.user||null;acct.msg='Senha trocada com sucesso.'}else acct.msg='Senha trocada. Agora entre com a senha nova.'}
  catch(e){acct.msg='Sem conexão com o servidor de login. Tente de novo com internet.'}
  acct.busy=false;if(acct.user)await syncAll();else render()}
 function acctHTML(){if(!STANDALONE)return'';
@@ -434,9 +454,12 @@ function acctHTML(){if(!STANDALONE)return'';
  if(!NA)return `<h2>Conta</h2><p class="small muted">Login indisponível agora (sem internet?). Seus treinos continuam salvos neste aparelho.</p>`;
  const msg=acct.msg?`<p class="small" style="margin:8px 0 0">${esc(acct.msg)}</p>`:'';
  if(acct.user)return `<h2>Conta</h2><p class="small" style="margin:0">Conectado como <b>${esc(acct.user.email)}</b>. Seus treinos sincronizam entre celular e computador.</p><p class="small muted" style="margin:4px 0 8px">${acct.busy?'Sincronizando…':acct.last?'Última sincronização: '+new Date(acct.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''}</p><div class="row"><button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button><button class="btn sm" data-a="logout">Sair</button></div>${msg}`;
+ if(acct.reset){const r=acct.reset;
+  if(r.step===1)return `<h2>Recuperar senha</h2><p class="small muted" style="margin:0 0 10px">Digite o e-mail da sua conta. Vamos enviar um código de 6 dígitos para você criar uma senha nova.</p><input id="remail" type="email" autocomplete="email" placeholder="E-mail" aria-label="E-mail" value="${esc(r.email||'')}" style="width:100%"><div class="row" style="margin-top:8px"><button class="btn sm pri ${G[S.perfil.obj].dk?'dark':''}" data-a="reset1" ${acct.busy?'disabled':''}>Enviar código</button><button class="btn sm" data-a="resetcancel">Voltar</button></div>${msg}`;
+  return `<h2>Criar senha nova</h2><p class="small muted" style="margin:0 0 10px">Enviamos um código para <b>${esc(r.email)}</b>. Confira também a caixa de spam (remetente: Neon Auth).</p><div style="display:grid;gap:8px"><input id="rcode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Código de 6 dígitos" aria-label="Código"><input id="rpass" type="password" autocomplete="new-password" placeholder="Senha nova (mín. 8 caracteres)" aria-label="Senha nova"><input id="rpass2" type="password" autocomplete="new-password" placeholder="Repita a senha nova" aria-label="Repita a senha nova"></div><div class="row" style="margin-top:8px"><button class="btn sm pri ${G[S.perfil.obj].dk?'dark':''}" data-a="reset2" ${acct.busy?'disabled':''}>Salvar senha nova</button><button class="btn sm" data-a="reset1again" ${acct.busy?'disabled':''}>Reenviar código</button><button class="btn sm" data-a="resetcancel">Cancelar</button></div>${msg}`}
  return `<h2>Conta</h2><p class="small muted" style="margin:0 0 10px">Entre para ter os mesmos treinos no celular e no computador. Sem conta, tudo fica só neste aparelho.</p>
  <div style="display:grid;gap:8px"><input id="aemail" type="email" autocomplete="email" placeholder="E-mail" aria-label="E-mail"><input id="apass" type="password" autocomplete="current-password" placeholder="Senha (mín. 8 caracteres)" aria-label="Senha"><input id="aname" autocomplete="given-name" placeholder="Seu nome (só para criar conta)" aria-label="Nome"></div>
- <div class="row" style="margin-top:8px"><button class="btn sm pri ${G[S.perfil.obj].dk?'dark':''}" data-a="login" ${acct.busy?'disabled':''}>Entrar</button><button class="btn sm" data-a="signup" ${acct.busy?'disabled':''}>Criar conta</button></div>${msg}`}
+ <div class="row" style="margin-top:8px"><button class="btn sm pri ${G[S.perfil.obj].dk?'dark':''}" data-a="login" ${acct.busy?'disabled':''}>Entrar</button><button class="btn sm" data-a="signup" ${acct.busy?'disabled':''}>Criar conta</button></div><p style="margin:10px 0 0"><button class="btn sm" style="border:0;background:none;padding:0;min-height:0;color:var(--acct);text-decoration:underline" data-a="forgot">Esqueci minha senha</button></p>${msg}`}
 async function connect(){
  if(!window.claude?.use){initNeon();return}
  try{const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const uid=user?await user.id():null;if(!db||!uid)return;
@@ -564,7 +587,7 @@ function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
 
 function exCard(e,i,s,w){const ex=EX[e.p],pr=prescribe(s.slots[i],i,w),sg=suggest(e.p,e.v,pr.reps,w),done=e.sets.length&&e.sets.every(x=>x.done);
  return `<article class="ex ${done?'done':''}" data-i="${i}">
- <div class="exh"><span class="num">${i+1}</span><div><h3>${esc(ex.v[e.v][0])}</h3><p class="meta">${esc(ex.n)} · ${Object.keys(ex.m).filter(k=>ex.m[k]>=.5).map(k=>M[k]).join(', ')} · <span class="tag">${ex.v[e.v][1]}</span></p></div><div class="figwrap">${figSVG(e.p,92)}</div></div>
+ <div class="exh"><span class="num">${i+1}</span><div><h3>${esc(ex.v[e.v][0])}</h3><p class="meta">${esc(ex.n)} · ${Object.keys(ex.m).filter(k=>ex.m[k]>=.5).map(k=>M[k]).join(', ')} · <span class="tag">${ex.v[e.v][1]}</span></p></div><div class="figwrap">${figSVG(e.p,92)}${vidLink(ex.v[e.v][0])}</div></div>
  <select class="swap" data-a="swap" data-i="${i}" aria-label="Trocar aparelho">${ex.v.map((v,j)=>`<option value="${j}" ${j===e.v?'selected':''}>${j===e.v?'Aparelho: ':'Trocar por: '}${esc(v[0])}</option>`).join('')}</select>
  <p class="tgt"><b>${pr.sets} × ${pr.reps}</b> · pare com ~${pr.rir} ${pr.rir===1?'repetição sobrando':'repetições sobrando'} <span class="muted small">(RIR ${pr.rir})</span> · descanso ${pr.rest[1]}</p>
  <p class="sug">${sg.txt}</p>
@@ -635,7 +658,7 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
 
 function vEx(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Trocou de academia? Troque o aparelho, não o treino</h2>
  <p class="muted" style="margin:6px 0 18px;max-width:70ch">Cada exercício do plano é um <b>padrão de movimento</b>. Na Smart Fit não tem o hack? Na Gaviões o leg press está ocupado? Escolha outra variação do mesmo grupo no seletor do cartão: o estímulo para o músculo é equivalente. O posicionamento ACSM 2026 não encontrou diferença consistente entre máquinas e pesos livres no resultado médio.</p>
- <div class="lib">${Object.entries(EX).map(([k,e])=>`<div class="panel"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start"><div><h3>${esc(e.n)}</h3><p class="meta">${Object.entries(e.m).map(([m,f])=>M[m]+(f<1?' (auxiliar)':'')).join(', ')} · ${e.c?'composto':'isolado'}</p><p class="small" style="margin:8px 0 0">${esc(e.cue)}</p></div>${figSVG(k,110)}</div><ul>${e.v.map(v=>`<li><span>${esc(v[0])}</span><span class="tag">${v[1]}</span></li>`).join('')}</ul></div>`).join('')}</div>`}
+ <div class="lib">${Object.entries(EX).map(([k,e])=>`<div class="panel"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start"><div><h3>${esc(e.n)}</h3><p class="meta">${Object.entries(e.m).map(([m,f])=>M[m]+(f<1?' (auxiliar)':'')).join(', ')} · ${e.c?'composto':'isolado'}</p><p class="small" style="margin:8px 0 0">${esc(e.cue)}</p></div><div class="figwrap">${figSVG(k,110)}${vidLink(e.v[0][0])}</div></div><ul>${e.v.map(v=>`<li><span>${esc(v[0])}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag">${v[1]}</span><a class="vlink" href="${vidURL(v[0])}" target="_blank" rel="noopener" aria-label="Ver vídeo de ${esc(v[0])}">▶</a></span></li>`).join('')}</ul></div>`).join('')}</div>`}
 
 function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o plano é assim</h2>
  <p class="muted" style="margin:6px 0 18px;max-width:70ch">As regras do app vêm de posicionamentos oficiais, meta-análises e de pesquisadores com longa produção na área. Os números são faixas médias: ajuste pelo seu corpo, e o RIR é o seu termômetro.</p>
@@ -686,12 +709,28 @@ function charts(){chartWeeks();
   lineChart(el,pts,'kg',p=>GC[gyms.indexOf(p.g)%GC.length]);$('#gymLeg').innerHTML=gyms.map((g,i)=>`<span><i style="background:${GC[i%GC.length]};border-radius:50%"></i>${esc(g||'—')}</span>`).join('')}
  const ep=$('#chPeso');if(ep){if(S.pesos.length)lineChart(ep,S.pesos.map(p=>({t:new Date(p.d),d:p.d,y:+p.kg})),'kg');else ep.innerHTML=''}}
 
+// ---------- Painel admin ----------
+const ADM={data:null,busy:false,msg:'',pend:null};
+async function loadAdmin(){if(!NA||!acct.user)return;ADM.busy=true;render();try{ADM.data=await api('GET',null,'/api/admin');ADM.msg=''}catch(e){ADM.msg=e.message==='auth'?'Entre na sua conta para ver o painel.':e.detail&&/403/.test(e.detail)?'Seu usuário não é admin.':'Não foi possível carregar o painel'+(e.detail?' ['+e.detail+']':'')+'.'}ADM.busy=false;render()}
+async function adminAct(body){ADM.busy=true;render();try{await api('POST',body,'/api/admin');ADM.pend=null;await loadAdmin();return}catch(e){ADM.msg='Não foi possível salvar'+(e.detail?' ['+e.detail+']':'')+'.'}ADM.busy=false;render()}
+function vAdmin(){if(!STANDALONE)return `<h2>Painel admin</h2><p class="muted">Disponível na versão do site.</p>`;
+ if(!acct.user)return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Painel admin</h2><p class="muted">Entre com uma conta de administrador em Progresso → Conta.</p>`;
+ if(!acct.admin)return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Painel admin</h2><p class="muted">Seu usuário não tem acesso de administrador.</p>`;
+ if(!ADM.data&&!ADM.busy&&!ADM.msg){setTimeout(loadAdmin,0)}
+ const d=ADM.data,us=d?d.users:[],fd=x=>x?new Date(x).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
+ return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Painel admin</h2><p class="muted" style="margin:6px 0 16px">Só administradores veem esta página. Você vê quem usa o app e quantos treinos registrou, mas não o conteúdo dos treinos de cada pessoa.</p>
+ ${ADM.msg?`<div class="banner">${esc(ADM.msg)}</div>`:''}
+ <div class="kpis"><div class="kpi"><b>${d?us.length:'…'}</b><span>usuários cadastrados</span></div><div class="kpi"><b>${d?us.filter(u=>String(u.role).includes('admin')).length:'…'}</b><span>administradores</span></div><div class="kpi"><b>${d?us.reduce((a,u)=>a+(+u.logs||0),0):'…'}</b><span>treinos registrados no total</span></div></div>
+ <div class="grid2"><div class="panel"><h3>Usuários</h3>${!d?`<p class="small muted">${ADM.busy?'Carregando…':''}</p>`:`<div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:8px"><thead><tr style="text-align:left;color:var(--mute)"><th style="padding:8px 6px">Pessoa</th><th>Papel</th><th>Treinos</th><th>Último</th><th>Desde</th><th></th></tr></thead><tbody>${us.map(u=>{const adm=String(u.role).includes('admin'),me=u.id===d.me,pk=u.id+(adm?':user':':admin');return `<tr style="border-top:1px solid var(--line)"><td data-l="Pessoa" style="padding:10px 6px"><b>${esc(u.name||'—')}</b>${me?' <span class="tag">você</span>':''}<br><span class="small muted">${esc(u.email)}</span></td><td data-l="Papel">${adm?'<span class="tag" style="color:var(--acct);border-color:var(--acct)">admin</span>':'<span class="tag">usuário</span>'}</td><td data-l="Treinos">${+u.logs||0}</td><td data-l="Último treino">${u.last?fmtD(u.last):'—'}</td><td data-l="Cadastro">${fd(u.created)}</td><td data-l="">${me?'':`<button class="btn sm" data-a="admrole" data-id="${esc(u.id)}" data-role="${adm?'user':'admin'}" ${ADM.busy?'disabled':''}>${ADM.pend===pk?'Confirmar':adm?'Remover admin':'Tornar admin'}</button>`}</td></tr>`}).join('')}</tbody></table></div>`}</div>
+ <aside class="side"><div class="panel"><h3>Novos cadastros</h3>${d?`<p class="small" style="margin:6px 0 10px">${d.signupOpen!==false?'<b>Abertos:</b> qualquer pessoa com o link pode criar conta (cada uma vê só os próprios dados).':'<b>Fechados:</b> ninguém novo consegue criar conta. Quem já tem conta continua entrando normalmente.'}</p><button class="btn sm ${d.signupOpen!==false?'':'pri'}" data-a="admsignup" data-open="${d.signupOpen!==false?'0':'1'}" ${ADM.busy?'disabled':''}>${ADM.pend==='signup'?'Confirmar':d.signupOpen!==false?'Fechar cadastros':'Abrir cadastros'}</button>`:''}
+ <h3 style="margin-top:18px">Como adicionar um admin</h3><p class="small muted" style="margin:6px 0 0">A pessoa cria a conta no app (com cadastros abertos). Depois ela aparece na lista ao lado e você toca em <b>Tornar admin</b>. Você não pode remover o seu próprio acesso.</p>
+ <button class="btn sm" style="margin-top:12px" data-a="admreload" ${ADM.busy?'disabled':''}>Atualizar lista</button></div></aside></div>`}
 // ---------- Render ----------
 let route='hoje',progEx=null,pendingDel=null,needRender=false,importMsg='';
-const VIEWS={hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
+const VIEWS={admin:vAdmin,hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
 function render(){const g=G[S.perfil.obj];document.documentElement.style.setProperty('--acc',g.c);document.documentElement.style.setProperty('--acct',g.t);document.body.classList.toggle('dk',!!g.dk);
  $('#sub').innerHTML=`<span class="plate"></span>${esc(g.n)} · ${S.perfil.dias}× por semana · ${esc(weekInfo(curWeek()).label)}`;
- const wasOpen=!!document.querySelector('.acct[open]');$('#status').innerHTML=STANDALONE?(acct.user?`<details class="acct" ${wasOpen?'open':''}><summary aria-label="Conta"><span class="av">${esc((acct.user.name||acct.user.email||'?').trim().charAt(0).toUpperCase())}</span><span class="em">${esc(acct.user.name||acct.user.email)}</span><span class="dotst ${acct.msg?'warn':''}" title="${acct.msg?'Sincronização pendente':'Sincronizado'}"></span></summary><div class="menu"><p><b>${esc(acct.user.name||'Minha conta')}</b><br><span class="small muted">${esc(acct.user.email||'')}</span></p><p class="small ${acct.msg?'':'muted'}">${acct.busy?'Sincronizando…':acct.msg?esc(acct.msg):acct.last?'Sincronizado às '+new Date(acct.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Conectado'}</p><button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button><a class="btn sm" href="#progresso" style="text-decoration:none;display:flex">Conta e backup</a><button class="btn sm" data-a="logout">Sair</button></div></details>`:`<a class="btn sm pri" href="#progresso" style="text-decoration:none;display:inline-flex;align-items:center">Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
+ const wasOpen=!!document.querySelector('.acct[open]');$('#status').innerHTML=STANDALONE?(acct.user?`<details class="acct" ${wasOpen?'open':''}><summary aria-label="Conta"><span class="av">${esc((acct.user.name||acct.user.email||'?').trim().charAt(0).toUpperCase())}</span><span class="em">${esc(acct.user.name||acct.user.email)}</span><span class="dotst ${acct.msg?'warn':''}" title="${acct.msg?'Sincronização pendente':'Sincronizado'}"></span></summary><div class="menu"><p><b>${esc(acct.user.name||'Minha conta')}</b><br><span class="small muted">${esc(acct.user.email||'')}</span></p><p class="small ${acct.msg?'':'muted'}">${acct.busy?'Sincronizando…':acct.msg?esc(acct.msg):acct.last?'Sincronizado às '+new Date(acct.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Conectado'}</p><button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button><a class="btn sm" href="#progresso" style="text-decoration:none;display:flex">Conta e backup</a>${acct.admin?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel admin</a>`:''}<button class="btn sm" data-a="logout">Sair</button></div></details>`:`<a class="btn sm pri" href="#progresso" style="text-decoration:none;display:inline-flex;align-items:center">Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+route));
  $('#view').innerHTML=VIEWS[route]();charts();needRender=false}
 function requestRender(){const a=document.activeElement;if(a&&a.matches('#view input,#view textarea'))needRender=true;else render()}
@@ -735,6 +774,12 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='snooze'){S.fichaSnooze=ficha().n+':'+curWeek();saveState();render()}
  else if(a==='fseen'){ficha().seen=true;saveState();render()}
  else if(a==='login'||a==='signup'){doAuth(a)}
+ else if(a==='admrole'){const pk=b.dataset.id+':'+b.dataset.role;if(ADM.pend===pk)adminAct({action:'role',id:b.dataset.id,role:b.dataset.role});else{ADM.pend=pk;render()}}
+ else if(a==='admsignup'){if(ADM.pend==='signup')adminAct({action:'signup',open:b.dataset.open==='1'});else{ADM.pend='signup';render()}}
+ else if(a==='admreload'){loadAdmin()}
+ else if(a==='forgot'){acct.reset={step:1,email:($('#aemail')?.value||'').trim()};acct.msg='';render()}
+ else if(a==='reset1'){doReset(1)}else if(a==='reset1again'){doReset(1)}else if(a==='reset2'){doReset(2)}
+ else if(a==='resetcancel'){acct.reset=null;acct.msg='';render()}
  else if(a==='logout'){NA.signOut().catch(()=>{});acct.user=null;acct.msg='Você saiu. Os treinos continuam neste aparelho.';render()}
  else if(a==='syncnow'){syncAll()}
  else if(a==='export'){const blob=new Blob([JSON.stringify({app:'ficha-treino',v:1,data:todayISO(),state:S,logs:LOGS},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=u;ln.download='ficha-treino-backup-'+todayISO()+'.json';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);importMsg='Backup baixado.';render()}

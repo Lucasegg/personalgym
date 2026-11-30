@@ -1,42 +1,7 @@
-// API de sincronização: confere o JWT do Neon Auth e lê/grava os dados do próprio usuário.
-import { neon } from '@neondatabase/serverless';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+// API de sincronização: identifica o usuário (JWT ou cookie de sessão) e lê/grava só os dados dele.
+import { userId, sql, json, isAdmin, safe } from './_lib/auth.js';
 
-const JWKS_URL = process.env.NEON_AUTH_JWKS_URL;
-const jwks = JWKS_URL ? createRemoteJWKSet(new URL(JWKS_URL)) : null;
-const AUTH_BASE = process.env.NEON_AUTH_BASE_URL;
-const sql = neon(process.env.DATABASE_URL);
 const MAX_BODY = 200 * 1024;
-
-async function userId(req) {
-  const h = req.headers.get('authorization') || '';
-  const token = h.startsWith('Bearer ') ? h.slice(7) : null;
-  // 1) JWT do Neon Auth (assinatura conferida com as chaves públicas do projeto)
-  if (token && jwks && token.split('.').length === 3) {
-    try {
-      const { payload } = await jwtVerify(token, jwks);
-      if (typeof payload.sub === 'string') return payload.sub;
-    } catch (e) { console.warn('jwt_invalido', e?.code || e?.message); }
-  }
-  // 2) Cookie de sessão (mesmo domínio, via proxy /api/auth): confirma a sessão no Neon Auth
-  const cookie = req.headers.get('cookie');
-  if ((cookie || token) && AUTH_BASE) {
-    try {
-      const headers = { accept: 'application/json', origin: new URL(req.url).origin };
-      if (cookie) headers.cookie = cookie;
-      if (token) headers.authorization = 'Bearer ' + token;
-      const r = await fetch(AUTH_BASE + '/get-session', { headers });
-      if (r.ok) {
-        const d = await r.json();
-        const id = d?.user?.id || d?.session?.userId;
-        if (typeof id === 'string') return id;
-      } else console.warn('get_session_status', r.status);
-    } catch (e) { console.error('get_session_falhou', e?.message); }
-  }
-  return null;
-}
-
-const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 
 async function getHandler(req) {
   const uid = await userId(req);
@@ -44,6 +9,7 @@ async function getHandler(req) {
   const [st] = await sql`SELECT body, updated_at FROM ft_state WHERE user_id = ${uid}`;
   const logs = await sql`SELECT id, body, deleted FROM ft_logs WHERE user_id = ${uid}`;
   return json({
+    isAdmin: await isAdmin(uid),
     state: st ? st.body : null,
     stateUpdatedAt: st ? Number(st.updated_at) : 0,
     logs: logs.filter(l => !l.deleted).map(l => l.body),
@@ -78,9 +44,5 @@ async function postHandler(req) {
   return json({ ok: true });
 }
 
-const safe = fn => async req => {
-  try { return await fn(req); }
-  catch (e) { console.error('sync_erro', e?.message || e); return json({ error: 'server' }, 500); }
-};
 export const GET = safe(getHandler);
 export const POST = safe(postHandler);

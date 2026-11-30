@@ -11,6 +11,9 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Progresso:** treinos por semana, carga interna (sRPE), 1RM estimado por exercício, peso corporal e histórico.
 - **Fichas adaptativas:** cada ficha tem seu ciclo (readaptação só após pausa, 4 semanas de evolução, deload). Ao mudar o treino, o app usa o acompanhamento (frequência, esforço, cargas) para ajustar dias, volume, faixa de repetições e exercícios.
 - **Ilustrações animadas** de cada padrão de movimento e explicação de séries/RIR.
+- **Conta:** cadastro, login, recuperação de senha por código no e-mail e sincronização entre aparelhos.
+- **Painel admin** (`#admin`): lista de usuários, promover/remover admin e abrir/fechar novos cadastros.
+- **Vídeos:** botão "Ver vídeo" abre a busca da execução no YouTube.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
 
 ## Dados e conta
@@ -23,6 +26,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 
 - `src/app.html` — código-fonte do app.
 - `src/auth-entry.js` — cliente Neon Auth, empacotado em `auth.js`.
+- `api/_lib/auth.js` — identificação do usuário (JWT ou cookie de sessão), papel de admin e configurações.
+- `api/admin.js` — painel admin (só papel `admin` no Neon Auth).
 - `api/sync.js` — função da Vercel: confere o JWT do Neon Auth e lê/grava `ft_state` e `ft_logs` do próprio usuário.
 - `api/authproxy.js` — proxy do Neon Auth no mesmo domínio (cookies first-party, funciona no Safari); `vercel.json` reescreve `/api/auth/*` para ele.
 - `vercel.json` — funções na região `gru1` (São Paulo).
