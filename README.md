@@ -11,6 +11,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Progresso:** treinos por semana, carga interna (sRPE), 1RM estimado por exercício, peso corporal e histórico.
 - **Fichas adaptativas:** cada ficha tem seu ciclo (readaptação só após pausa, 4 semanas de evolução, deload). Ao mudar o treino, o app usa o acompanhamento (frequência, esforço, cargas) para ajustar dias, volume, faixa de repetições e exercícios.
 - **Ilustrações animadas** de cada padrão de movimento e explicação de séries/RIR.
+- **Tela inicial:** apresentação do app; o interior só abre após login. Ao sair, volta para a tela inicial e os dados locais daquele usuário são apagados do aparelho.
+- **Mudar treino:** liberado ao concluir o bloco indicado; perfil avançado pode mudar a qualquer momento e editar séries/repetições.
 - **Conta:** cadastro, login, recuperação de senha por código no e-mail e sincronização entre aparelhos.
 - **Avaliação corporal** (`#corpo`): peso, circunferências e bioimpedância; IMC, cintura/altura, cintura/quadril, % de gordura (bioimpedância ou US Navy), massa magra, FFMI, gasto calórico e proteína, com gráficos de evolução e protocolo de medida.
 - **Painel admin** (`#admin`): lista de usuários, promover/remover admin e abrir/fechar novos cadastros.
