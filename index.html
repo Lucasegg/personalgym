@@ -56,7 +56,27 @@ main{padding-block:20px 40px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .grid2{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}.side{position:sticky;top:64px}}
+@media(min-width:900px){.grid2{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}}
+.wstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wd{display:grid;justify-items:center;gap:4px;font-size:12px;color:var(--mute);font-weight:600}
+.wd i{width:100%;max-width:40px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:16px;border:1.5px solid var(--line);background:var(--bg);color:#fff}
+.wd.m i{background:var(--acc);border-color:var(--acc)}
+.dk .wd.m i{color:#121212}
+.wd.o i{background:var(--teal);border-color:var(--teal)}
+.wd.t span{color:var(--ink)}
+.wd.t i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.cal{display:grid;grid-template-columns:20px repeat(12,minmax(0,1fr));gap:4px;max-width:560px}
+.cal .cw{display:grid;gap:4px}
+.cal .dl{display:grid;gap:4px;font-size:11px;color:var(--mute)}
+.cal .dl span{aspect-ratio:1;display:grid;place-items:center}
+.cal i{display:block;aspect-ratio:1;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
+.cal i.m{background:var(--acc);border-color:var(--acc)}
+.cal i.c{background:var(--teal);border-color:var(--teal)}
+.cal i.o{background:var(--mute);border-color:var(--mute)}
+.cal i.t{outline:2px solid var(--ink);outline-offset:1px}
+.cal i.f{opacity:.3}
+.prog{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin:8px 0 4px}
+.prog b{display:block;height:100%;background:var(--acc);border-radius:99px}
 .panel{background:var(--card);border-radius:14px;padding:18px}
 .panel h2{font-size:26px;margin-bottom:10px}
 .panel h3{font-size:20px}
@@ -241,7 +261,7 @@ function prescribe(slot,idx,w){const g=G[S.perfil.obj],wi=weekInfo(w),ex=EX[slot
  let base=c?g.cSets:g.iSets;if(S.perfil.obj==='hip'&&S.perfil.dias<=3&&c)base+=0;
  let sets=Math.max(1,Math.round(base*wi.frac))+(idx<2?wi.extra:0);
  let reps=c?g.cRep:g.iRep;if(wi.tipo==='r'&&S.perfil.obj==='for'&&c)reps='6–8';
- const rir=Math.min(5,Math.max(g.rirMin,g.rir+wi.rirAdd));
+ const rir=Math.min(4,Math.max(g.rirMin,g.rir+wi.rirAdd));
  const rest=c?g.restC:g.restI;return {sets,reps,rir,rest};}
 function weekSets(w){return split().reduce((a,s)=>a+s.slots.reduce((b,sl,i)=>b+prescribe(sl,i,w).sets,0),0)}
 function muscleVol(w){const v={};Object.keys(M).forEach(k=>v[k]=0);split().forEach(s=>s.slots.forEach((sl,i)=>{const n=prescribe(sl,i,w).sets;Object.entries(EX[sl.p].m).forEach(([m,f])=>v[m]+=n*f)}));return v}
@@ -328,7 +348,34 @@ function cycleHTML(big){const w0=curWeek(),R=readaptWeeks(),n=Math.max(R+10,w0+3
  const from=big?0:Math.max(0,w0-3),list=ws.slice(from,big?n:from+9);
  return `<div class="cycle" style="--h:${big?150:58}px" role="img" aria-label="Séries semanais do ciclo">${list.map(([w,s,wi])=>`<div class="wk ${wi.tipo} ${w===w0?'now':''}" title="Semana ${w+1}: ${s} séries · ${esc(wi.label)}">${big?`<span class="lb">${s}</span>`:''}<div class="bar" style="height:${Math.max(8,s/mx*(big?82:70))}%"></div><span class="lb">${w===w0?'hoje':wi.short}</span></div>`).join('')}</div>`}
 
-function nextSession(){const sp=split();const n=LOGS.filter(l=>l.date>=S.perfil.inicio).length;return n%sp.length}
+const isMusc=l=>!l.tipo||l.tipo==='musc';
+const TIPOS={musc:'Musculação',cardio:'Cardio',mob:'Mobilidade/alongamento'};
+const logLabel=l=>isMusc(l)?`Treino ${l.letra} · ${l.nome}`:TIPOS[l.tipo]||'Atividade';
+function nextSession(){const sp=split();const n=LOGS.filter(l=>l.date>=S.perfil.inicio&&isMusc(l)).length;return n%sp.length}
+function ficha(){if(!Array.isArray(S.fichas)||!S.fichas.length)S.fichas=[{n:1,w:0,d:S.perfil.inicio}];return S.fichas[S.fichas.length-1]}
+function changeWeek(){const f=ficha();for(let w=f.w+1;w<f.w+40;w++)if(weekInfo(w).tipo==='d')return w;return f.w+5}
+const weekDate=w=>{const d=new Date(S.perfil.inicio+'T12:00');d.setDate(d.getDate()+7*w);return d.toISOString().slice(0,10)};
+const changeDue=()=>curWeek()>=changeWeek()&&S.fichaSnooze!==curWeek();
+function genFicha(){const f=ficha(),sp=split();sp.forEach(x=>x.slots.forEach((sl,i)=>{const vs=EX[sl.p].v,cur=variant(x.i,i,sl);let nx=(cur+1)%vs.length;if(EX[sl.p].c&&vs[nx][1]==='corpo'&&vs.length>2)nx=(nx+1)%vs.length;S.swaps[x.i+'|'+i]=nx}));S.fichas.push({n:f.n+1,w:curWeek(),d:todayISO()});delete S.fichaSnooze;if(draft&&!draft.ex.some(e=>e.sets.some(y=>y.done))){draft=null;saveDraft()}saveState()}
+const dayISO=d=>{const x=new Date(d);x.setHours(12,0,0,0);return x.toISOString().slice(0,10)};
+function weekStrip(){const m=new Date(mondayISO()+'T00:00'),t=todayISO();return `<div class="wstrip" role="img" aria-label="Treinos desta semana">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((d,i)=>{const x=dayISO(+m+i*DAY),ls=LOGS.filter(l=>l.date===x),k=ls.some(isMusc)?'m':ls.length?'o':'';return `<div class="wd ${k} ${x===t?'t':''}" title="${fmtD(x)}${ls.length?': '+esc(ls.map(logLabel).join(', ')):''}"><span>${d}</span><i>${k?'✓':''}</i></div>`}).join('')}</div>`}
+let ci=null;
+function checkinHTML(sp){const t=todayISO();if(!ci||ci.day!==t)ci={day:t,tipo:'m'+selSid,data:t,dur:60,rpe:7};
+ const today=LOGS.filter(l=>l.date===t),m=new Date(mondayISO()+'T00:00'),wkM=LOGS.filter(l=>isMusc(l)&&new Date(l.date+'T12:00')>=m).length;
+ return `<h2>Check-in do dia</h2>${weekStrip()}<p class="small muted" style="margin:8px 0 12px"><b style="color:var(--ink)">${wkM} de ${S.perfil.dias}</b> treinos de musculação nesta semana${wkM>=S.perfil.dias?'. Meta batida!':'.'}</p>
+ ${today.length?`<div class="banner ok" style="margin-bottom:12px"><b>Check-in feito hoje:</b> ${today.map(l=>esc(logLabel(l))+(l.dur?' · '+l.dur+' min':'')).join('; ')}</div>`:''}
+ <div class="form" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))">
+  <label class="f" style="grid-column:1/-1">O que você fez<select id="citipo">${sp.map(x=>`<option value="m${x.i}" ${ci.tipo==='m'+x.i?'selected':''}>Treino ${x.letra} · ${esc(x.nome)}</option>`).join('')}<option value="cardio" ${ci.tipo==='cardio'?'selected':''}>Só cardio</option><option value="mob" ${ci.tipo==='mob'?'selected':''}>Mobilidade / alongamento</option></select></label>
+  <label class="f">Dia<input type="date" id="cidata" value="${ci.data}" max="${t}"></label>
+  <label class="f">Duração (min)<input id="cidur" inputmode="numeric" value="${ci.dur}"></label>
+ </div>
+ <button class="btn ${today.length?'':'pri '+(G[S.perfil.obj].dk?'dark':'')}" style="width:100%;margin-top:10px" data-a="checkin">${today.length?'Fazer outro check-in':'Fazer check-in'}</button>
+ <p class="small muted" style="margin:6px 0 0">O check-in marca presença e avança a sequência A, B, C… Para o app sugerir cargas, registre as séries nos cartões do treino.</p>`}
+function fichaHTML(big){const f=ficha(),fd=f.n===1?S.perfil.inicio:f.d,cw=changeWeek(),w=curWeek(),tot=Math.max(1,cw-f.w),done=Math.max(0,Math.min(tot,w-f.w)),n=LOGS.filter(l=>isMusc(l)&&l.date>=fd).length;
+ return `<h3>Ficha ${f.n} · desde ${fmtD(fd)}</h3><div class="prog" aria-label="Progresso da ficha"><b style="width:${done/tot*100}%"></b></div>
+ <p class="small muted" style="margin:0">${changeDue()?'<b style="color:var(--ink)">Hora de trocar a ficha.</b>':`Troca prevista na semana de ${fmtD(weekDate(cw))} (faltam ${cw-w} ${cw-w===1?'semana':'semanas'}).`} ${n} ${n===1?'treino':'treinos'} de musculação nesta ficha.</p>
+ ${big?`<div class="row" style="margin-top:10px"><button class="btn sm" data-a="genficha">${pendingGen?'Confirmar: gerar ficha '+(f.n+1):'Gerar novo treino agora'}</button></div>${S.fichas.length>1?`<p class="small muted" style="margin:8px 0 0">Fichas anteriores: ${S.fichas.slice(0,-1).map(x=>'nº '+x.n+' ('+fmtD(x.d)+')').join(', ')}</p>`:''}`:''}`}
+let pendingGen=false;
 let selSid=null;
 function makeDraft(sid){const sp=split()[sid],w=curWeek();
  draft={sid,nome:sp.nome,letra:sp.letra,start:null,ready:{sono:3,energia:3,dor:2},rpe:7,nota:'',ex:sp.slots.map((sl,i)=>{const v=variant(sid,i,sl),pr=prescribe(sl,i,w),sg=suggest(sl.p,v,pr.reps,w);return {p:sl.p,v,sets:Array.from({length:pr.sets},()=>({kg:sg.kg,r:'',done:false}))}})};saveDraft();}
@@ -346,12 +393,13 @@ function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
   <h2 style="font-size:clamp(30px,4.5vw,42px)">Treino ${s.letra} · ${esc(s.nome)}</h2>
   <p class="muted" style="margin:6px 0 0">${esc(wi.label)} · semana ${w+1} desde ${fmtD(S.perfil.inicio)}${selSid===nx?' · este é o próximo da sequência':''}</p>
   <div class="sess-tabs">${sp.map(x=>`<button class="btn sm" data-a="sess" data-i="${x.i}" aria-pressed="${x.i===selSid}" ${busy&&x.i!==selSid?'disabled':''}>${x.letra}${x.i===nx?' ·':''}</button>`).join('')}${busy?'<button class="btn sm" data-a="discard">Descartar treino em andamento</button>':''}</div>
+  ${changeDue()?`<div class="banner"><b>Hora de gerar um novo treino.</b> Você completou o bloco da ficha ${ficha().n}. Trocar os exercícios agora (na semana leve) renova o estímulo e você aprende os movimentos novos com pouca carga. Músculos, séries e repetições continuam os mesmos.<div class="row" style="margin-top:10px"><button class="btn sm pri ${g.dk?'dark':''}" data-a="genficha">${pendingGen?'Confirmar: gerar ficha '+(ficha().n+1):'Gerar novo treino'}</button><button class="btn sm" data-a="snooze">Lembrar na próxima semana</button></div></div>`:''}
   ${rIntro}${ready}
   <article class="ex"><h3>Aquecimento · 8–10 min</h3><p class="small" style="margin:6px 0 0">5 min de bike ou esteira leve, mobilidade do que vai treinar hoje e 1–2 séries leves (≈50% e 75% da carga) do primeiro exercício. Essas séries não contam.</p></article>
   ${draft.ex.map((e,i)=>exCard(e,i,s,w)).join('')}
   <article class="ex"><h3>Cardio</h3><p class="small" style="margin:6px 0 0">${esc(g.cardio)}</p></article>
  </div>
- <aside class="side"><div class="panel">
+ <aside class="side"><div class="panel" style="margin-bottom:16px">${checkinHTML(sp)}</div><div class="panel" style="margin-bottom:16px">${fichaHTML(false)}</div><div class="panel">
   <h2>Antes de começar</h2>
   <label class="f">Academia de hoje<select id="gym">${S.gyms.map(x=>`<option ${x===S.gym?'selected':''}>${esc(x)}</option>`).join('')}<option value="__new">+ adicionar academia…</option></select></label>
   <div id="newgym" hidden class="row" style="margin-top:8px"><input id="gymname" placeholder="Nome da academia" style="flex:1"><button class="btn sm" data-a="addgym">Adicionar</button></div>
@@ -402,7 +450,7 @@ function vPlano(){const P=S.perfil,g=G[P.obj],w=curWeek(),sp=split(),mv=muscleVo
  <p class="muted small" style="margin:4px 0 0">O rodízio segue a ordem A, B, C… independente do dia da semana: faltou um dia, faça o próximo da fila. Valores da semana atual.</p>
  ${sp.map(s=>`<div class="sess"><h3>Treino ${s.letra} · ${esc(s.nome)}</h3><ol>${s.slots.map((sl,i)=>{const pr=prescribe(sl,i,w);return `<li>${esc(vname(vid(sl.p,variant(s.i,i,sl))))} <span>${pr.sets}×${pr.reps} · RIR ${pr.rir}</span></li>`}).join('')}</ol></div>`).join('')}
  </div>
- <aside class="side"><div class="panel">
+ <aside class="side"><div class="panel" style="margin-bottom:16px"><h2>Ficha atual</h2>${fichaHTML(true)}<p class="small muted" style="margin:10px 0 0">A cada bloco de 4 semanas o app sugere uma ficha nova: troca o aparelho/variação de cada exercício e mantém o padrão de movimento, as séries e as repetições. O estímulo muda sem perder a progressão.</p></div><div class="panel">
  <h2>Volume semanal por músculo</h2>
  <p class="small muted" style="margin:0 0 10px">Séries por semana num bloco normal (exercício auxiliar conta meia série). Faixa verde: ${g.vol[0]}–${g.vol[1]} séries, onde a literatura concentra os melhores resultados para ${esc(g.s.toLowerCase())}.</p>
  ${Object.entries(mv).map(([k,v])=>`<div class="vol"><span>${M[k]}</span><div class="tr"><div class="zone" style="left:${g.vol[0]/vmax*100}%;width:${(g.vol[1]-g.vol[0])/vmax*100}%"></div><div class="fill" style="width:${Math.min(100,v/vmax*100)}%"></div></div><b>${Math.round(v*10)/10}</b></div>`).join('')}
@@ -416,17 +464,19 @@ function vPlano(){const P=S.perfil,g=G[P.obj],w=curWeek(),sp=split(),mv=muscleVo
   <li>Cardio: ${esc(g.cardio)}</li></ul>
  </div></aside></div>`}
 
+function calHTML(){const wk=weeksBack(12),t=todayISO();return `<div class="cal"><div class="dl">${['S','T','Q','Q','S','S','D'].map(d=>`<span>${d}</span>`).join('')}</div>${wk.map(([a])=>`<div class="cw">${[0,1,2,3,4,5,6].map(i=>{const x=dayISO(+a+i*DAY),ls=LOGS.filter(l=>l.date===x),k=ls.some(isMusc)?'m':ls.some(l=>l.tipo==='cardio')?'c':ls.length?'o':'';return `<i class="${k} ${x===t?'t':''} ${x>t?'f':''}" title="${fmtD(x)}${ls.length?': '+esc(ls.map(logLabel).join(', ')):''}"></i>`}).join('')}</div>`).join('')}</div>`}
 function weeksBack(n){const out=[];const m=new Date(mondayISO()+'T00:00');for(let i=n-1;i>=0;i--){const a=new Date(m-i*7*DAY),b=new Date(+a+7*DAY);out.push([a,b])}return out}
-function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b])=>LOGS.filter(l=>{const d=new Date(l.date+'T12:00');return d>=a&&d<b}));
+function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b])=>LOGS.filter(l=>{const d=new Date(l.date+'T12:00');return isMusc(l)&&d>=a&&d<b}));
  const last4=cnt.slice(-4).flat().length,meta=S.perfil.dias;let streak=0;for(let i=cnt.length-2;i>=0&&cnt[i].length>=meta;i--)streak++;if(cnt[cnt.length-1].length>=meta)streak++;
  const tonn=cnt[cnt.length-1].reduce((a,l)=>a+l.ex.reduce((b,e)=>b+e.sets.reduce((c,s)=>c+(+s.kg||0)*(+s.r||0),0),0),0);
  const used=[...new Set(LOGS.flatMap(l=>l.ex.map(e=>e.v)))];const sel=used.includes(progEx)?progEx:used[0];
  const sorted=[...LOGS].sort((a,b)=>b.date.localeCompare(a.date));
  return `<h2 style="font-size:clamp(30px,4.5vw,42px)">${LOGS.length?`${last4} ${last4===1?'treino':'treinos'} nas últimas 4 semanas`:'Seu progresso aparece aqui'}</h2>
  <p class="muted" style="margin:6px 0 16px">${LOGS.length?`Meta: ${meta} por semana. Constância é o que mais pesa na volta.`:'Conclua o primeiro treino na aba "Treino de hoje" e os gráficos começam a se formar.'}</p>
- <div class="kpis"><div class="kpi"><b>${(last4/4).toFixed(1).replace('.',',')}</b><span>treinos por semana (média de 4 semanas)</span></div><div class="kpi"><b>${streak}</b><span>semanas seguidas batendo a meta</span></div><div class="kpi"><b>${Math.round(tonn).toLocaleString('pt-BR')}</b><span>kg levantados nesta semana (carga × reps)</span></div><div class="kpi"><b>${LOGS.length}</b><span>treinos registrados no total</span></div></div>
+ <div class="kpis"><div class="kpi"><b>${(last4/4).toFixed(1).replace('.',',')}</b><span>treinos por semana (média de 4 semanas)</span></div><div class="kpi"><b>${streak}</b><span>semanas seguidas batendo a meta</span></div><div class="kpi"><b>${Math.round(tonn).toLocaleString('pt-BR')}</b><span>kg levantados nesta semana (carga × reps)</span></div><div class="kpi"><b>${LOGS.length}</b><span>registros no total (treinos e check-ins)</span></div></div>
  <div class="grid2"><div>
-  <div class="panel"><h3>Treinos por semana</h3><p class="small muted" style="margin:2px 0 8px">Últimas 12 semanas; a linha marca a meta de ${meta}. O número em cima é a carga interna (esforço × minutos).</p><div class="chart" id="chWeeks"></div></div>
+  <div class="panel" style="margin-bottom:16px"><h3>Acompanhamento · últimas 12 semanas</h3><p class="small muted" style="margin:2px 0 10px">Cada quadrado é um dia; cada coluna, uma semana (a mais recente à direita).</p>${calHTML()}<div class="legend"><span><i style="background:var(--acc)"></i>Musculação</span><span><i style="background:var(--teal)"></i>Cardio</span><span><i style="background:var(--mute)"></i>Mobilidade</span><span><i style="box-shadow:inset 0 0 0 1px var(--line)"></i>Descanso</span></div><div style="margin-top:14px">${fichaHTML(false)}</div></div>
+  <div class="panel"><h3>Treinos de musculação por semana</h3><p class="small muted" style="margin:2px 0 8px">Últimas 12 semanas; a linha marca a meta de ${meta}. O número em cima é a carga interna (esforço × minutos).</p><div class="chart" id="chWeeks"></div></div>
   <div class="panel" style="margin-top:16px"><h3>Evolução por exercício</h3>
    ${used.length?`<select id="progEx" style="width:100%;margin:8px 0">${used.map(v=>`<option value="${v}" ${v===sel?'selected':''}>${esc(vname(v))}</option>`).join('')}</select><p class="small muted" style="margin:0 0 6px">1RM estimado (fórmula de Epley) da melhor série de cada treino. Pontos de academias diferentes têm cores diferentes.</p><div class="chart" id="chEx"></div><div class="legend" id="gymLeg"></div>`:'<p class="muted small">Sem registros ainda.</p>'}
   </div>
@@ -437,7 +487,7 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
   ${S.pesos.length?`<p class="small muted">Último: ${S.pesos[S.pesos.length-1].kg} kg em ${fmtD(S.pesos[S.pesos.length-1].d)}. Pese-se em jejum, mesmo horário, e olhe a média da semana.</p>`:'<p class="small muted">Pese-se 2–3× por semana em jejum; a tendência importa mais que o número do dia.</p>'}
   ${window.claude?.use?'':`<h2 style="margin-top:20px">Backup</h2><p class="small muted" style="margin:0 0 8px">Uma cópia dos seus treinos em arquivo. Baixe de vez em quando e use-o para restaurar ou passar para outro celular.</p><div class="row"><button class="btn sm" data-a="export">Baixar backup</button><label class="btn sm" style="display:inline-flex;align-items:center">Restaurar backup<input type="file" id="importf" accept=".json,application/json" hidden></label></div>${importMsg?`<p class="small" style="margin:8px 0 0">${esc(importMsg)}</p>`:''}`}
   <h2 style="margin-top:20px">Histórico</h2>
-  ${sorted.length?`<ul class="hist">${sorted.slice(0,30).map(l=>`<li><div><b>${fmtD(l.date)} · Treino ${esc(l.letra)} ${esc(l.nome)}</b><div class="small muted">${esc(l.gym||'')} · ${l.dur?l.dur+' min · ':''}esforço ${l.rpe} · ${l.ex.reduce((a,e)=>a+e.sets.length,0)} séries${l.nota?' · '+esc(l.nota):''}</div></div><button class="btn sm" data-a="dellog" data-id="${esc(l.id)}" aria-label="Apagar">${pendingDel===l.id?'Confirmar':'Apagar'}</button></li>`).join('')}</ul>`:'<p class="small muted">Nenhum treino ainda.</p>'}
+  ${sorted.length?`<ul class="hist">${sorted.slice(0,30).map(l=>`<li><div><b>${fmtD(l.date)} · ${esc(logLabel(l))}</b>${l.checkin?' <span class="tag">check-in</span>':''}<div class="small muted">${esc(l.gym||'')}${l.dur?' · '+l.dur+' min':''}${l.rpe?' · esforço '+l.rpe:''}${l.ex.length?' · '+l.ex.reduce((a,e)=>a+e.sets.length,0)+' séries':''}${l.nota?' · '+esc(l.nota):''}</div></div><button class="btn sm" data-a="dellog" data-id="${esc(l.id)}" aria-label="Apagar">${pendingDel===l.id?'Confirmar':'Apagar'}</button></li>`).join('')}</ul>`:'<p class="small muted">Nenhum treino ainda.</p>'}
  </div></aside></div>`}
 
 function vEx(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Trocou de academia? Troque o aparelho, não o treino</h2>
@@ -475,7 +525,7 @@ function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o p
 
 // ---------- Gráficos ----------
 function chartWeeks(){const el=$('#chWeeks');if(!el)return;const W=el.clientWidth,H=el.clientHeight,wk=weeksBack(12),meta=S.perfil.dias;
- const data=wk.map(([a,b])=>{const ls=LOGS.filter(l=>{const d=new Date(l.date+'T12:00');return d>=a&&d<b});return {a,n:ls.length,load:ls.reduce((s,l)=>s+(l.rpe||0)*(l.dur||0),0)}});
+ const data=wk.map(([a,b])=>{const ls=LOGS.filter(l=>{const d=new Date(l.date+'T12:00');return isMusc(l)&&d>=a&&d<b});return {a,n:ls.length,load:ls.reduce((s,l)=>s+(l.rpe||0)*(l.dur||0),0)}});
  const mx=Math.max(meta+1,...data.map(d=>d.n)),ml=28,mb=24,mt=22,bw=(W-ml)/data.length,y=v=>mt+(H-mt-mb)*(1-v/mx);
  let s=`<svg viewBox="0 0 ${W} ${H}">`;for(let v=0;v<=mx;v+=mx>6?2:1)s+=`<line x1="${ml}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${ml-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
  data.forEach((d,i)=>{const x=ml+i*bw+bw*.18,w=bw*.64;if(d.n)s+=`<rect x="${x}" y="${y(d.n)}" width="${w}" height="${y(0)-y(d.n)}" rx="3" fill="${d.n>=meta?'var(--acc)':'color-mix(in srgb,var(--acc) 45%,var(--card))'}"/>`;if(d.load&&W>480)s+=`<text x="${x+w/2}" y="${y(d.n)-6}" text-anchor="middle">${d.load}</text>`;if(W>520||i%2===1)s+=`<text x="${x+w/2}" y="${H-6}" text-anchor="middle">${String(d.a.getDate()).padStart(2,'0')}/${String(d.a.getMonth()+1).padStart(2,'0')}</text>`});
@@ -518,6 +568,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='gym'){if(t.value==='__new'){$('#newgym').hidden=false;$('#gymname').focus()}else{S.gym=t.value;saveState();render()}}
  else if(t.dataset.p){const k=t.dataset.p;S.perfil[k]=k==='inicio'?t.value||mondayISO():k==='nivel'?t.value:+t.value;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(t.id==='progEx'){progEx=t.value;charts()}
+ else if(t.id==='citipo'){ci.tipo=t.value}else if(t.id==='cidata'){ci.data=t.value||todayISO()}else if(t.id==='cidur'){ci.dur=t.value}
  else if(t.id==='importf'&&t.files[0]){t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o||!o.state||!Array.isArray(o.logs))throw 0;S=norm(o.state);LOGS=o.logs;saveState();importMsg=`Backup restaurado: ${LOGS.length} treinos.`;render()}).catch(()=>{importMsg='Arquivo inválido: escolha um backup gerado por este app.';render()})}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i;
  if(a==='sess'){selSid=i;render()}
@@ -532,6 +583,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a==='addgym'){const n=$('#gymname').value.trim().slice(0,40);if(n&&!S.gyms.includes(n))S.gyms.push(n);if(n)S.gym=n;saveState();render()}
  else if(a==='addpeso'){const kg=parseFloat($('#pkg').value.replace(',','.')),c=parseFloat($('#pcin').value.replace(',','.'));if(kg>20&&kg<400){S.pesos=S.pesos.filter(p=>p.d!==todayISO());S.pesos.push({d:todayISO(),kg,cintura:c||null});S.pesos.sort((x,y)=>x.d.localeCompare(y.d));saveState();render()}}
  else if(a==='dellog'){const id=b.dataset.id;if(pendingDel===id){delLog(id);pendingDel=null}else pendingDel=id;render()}
+ else if(a==='checkin'){const sp=split(),tp=ci.tipo,m=tp[0]==='m'&&tp!=='mob'?sp[+tp.slice(1)]:null,dur=Math.min(300,Math.max(0,parseInt(ci.dur)||0));
+  const l={id:Date.now().toString(36),date:ci.data>todayISO()?todayISO():ci.data,tipo:m?'musc':tp,checkin:true,sid:m?m.i:null,letra:m?m.letra:'',nome:m?m.nome:TIPOS[tp],gym:S.gym,dur,rpe:null,nota:'',semana:weekInfo(curWeek()).label,ex:[]};
+  LOGS.push(l);saveLog(l);if(m&&draft&&draft.sid===m.i&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}if(m)selSid=null;ci=null;render()}
+ else if(a==='genficha'){if(pendingGen){pendingGen=false;genFicha();selSid=null}else pendingGen=true;render()}
+ else if(a==='snooze'){S.fichaSnooze=curWeek();saveState();render()}
  else if(a==='login'||a==='signup'){doAuth(a)}
  else if(a==='logout'){NA.signOut().catch(()=>{});acct.user=null;acct.msg='Você saiu. Os treinos continuam neste aparelho.';render()}
  else if(a==='syncnow'){syncAll()}
