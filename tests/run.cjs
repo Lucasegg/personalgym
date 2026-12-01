@@ -22,7 +22,8 @@ function staticServer(port) {
 async function page(b, opts = {}) {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', ...opts });
   const p = await c.newPage(); p.errs = [];
-  p.on('pageerror', e => p.errs.push(e.message));
+  p.on('pageerror', e => p.errs.push(e.message)); p.cons = [];
+  p.on('console', m => { if (m.type() !== 'log') p.cons.push(m.type() + ': ' + m.text()); });
   p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) p.errs.push('CSP: ' + m.text()); });
   return p;
 }
@@ -37,7 +38,9 @@ async function page(b, opts = {}) {
       ok(await p.isVisible('#landing') && !(await p.isVisible('main')), 'sem login mostra só a tela inicial');
       ok((await p.textContent('#landing .copy')).includes('Todos os direitos reservados'), 'rodapé com copyright');
       await p.click('.hero [data-a=goauth][data-m=signup]'); await p.fill('#aname', 'Lucas'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter');
-      ok(await p.waitForSelector('main', { state: 'visible', timeout: 8000 }).then(() => true, () => false), 'após criar conta, o app abre');
+      const opened = await p.waitForSelector('main', { state: 'visible', timeout: 8000 }).then(() => true, () => false);
+      if (!opened) console.log('    diagnóstico:', JSON.stringify({ erros: p.errs, cons: p.cons, card: (await p.textContent('#landing').catch(() => '')).slice(-200) }));
+      ok(opened, 'após criar conta, o app abre');
       await p.click('.chk'); await p.click('[data-a=finish]'); await p.waitForTimeout(400);
       await p.click('.acct summary'); await p.click('.acct [data-a=logout]'); await p.waitForTimeout(400);
       ok(await p.isVisible('#landing') && (await p.evaluate(() => localStorage.getItem('ft-logs'))) === null, 'sair volta à tela inicial e apaga dados locais');
