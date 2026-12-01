@@ -3,6 +3,8 @@
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const startMock = require('./mock-server.cjs');
+const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+async function axeScan(p) { await p.addScriptTag({ content: AXE }); return p.evaluate(async () => (await axe.run(document, { resultTypes: ['violations'] })).violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id + ': ' + v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | '))); }
 const ROOT = path.join(__dirname, '..');
 const SEC = (JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).headers.find(h => h.source === '/(.*)') || { headers: [] }).headers.reduce((o, h) => (o[h.key] = h.value, o), {});
 const M = 'http://localhost:8770/', R = 'http://localhost:8771/';
@@ -105,6 +107,36 @@ async function page(b, opts = {}) {
       ok(await p.isVisible('.prb') && (await p.textContent('.prb')).includes('65 kg × 8'), 'aviso de novo recorde ao superar a carga anterior');
       ok((await p.textContent('main')).includes('Recordes pessoais'), 'lista de recordes no Progresso');
       ok(p.errs.length === 0, 'sem erros (inclui violações de segurança CSP) ' + p.errs.join(' | ')); }
+
+    console.log('Aquecimento, edição de treino, resumo da semana');
+    { const p = await page(b); await user(p);
+      await p.goto(M); await p.waitForSelector('main', { state: 'visible', timeout: 8000 });
+      await p.click('[data-a=sess][data-i="0"]'); await p.waitForTimeout(300);
+      const c0 = (await p.$$('.ex[data-i]'))[0]; const k = await c0.$('input[data-k=kg]'); await k.fill('100'); await k.dispatchEvent('input');
+      const r0 = await c0.$('input[data-k=r]'); await r0.fill('8'); await r0.dispatchEvent('input');
+      await c0.$eval('.chk', e => e.click()); await p.waitForTimeout(200);
+      ok((await (await p.$$('.ex[data-i]'))[0].$eval('.warm', e => e.textContent)).includes('85 kg × 2'), 'rampa de aquecimento para 100 kg (50/70/85%)');
+      await p.click('[data-a=finish]'); await p.waitForTimeout(500);
+      ok(await p.isVisible('.sumg'), 'resumo da semana no Progresso');
+      await p.click('[data-a=editlog]'); await p.waitForTimeout(200);
+      const ek = await p.$('input[data-ed=kg]'); await ek.fill('102,5'); await ek.dispatchEvent('input');
+      await p.click('[data-a=edsave]'); await p.waitForTimeout(300);
+      const lg = await p.evaluate(() => JSON.parse(localStorage.getItem('ft-logs')).sort((a, b) => (b.u || 0) - (a.u || 0))[0]);
+      ok(lg.ex[0].sets[0].kg === 102.5 && !!lg.u, 'editar treino salvo corrige a carga e marca a versão');
+      ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
+    console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
+    { const p = await page(b);
+      await p.goto(M); await p.waitForTimeout(500);
+      let v = await axeScan(p); ok(!v.length, 'tela inicial ' + v.join('; '));
+      await p.goto(M + '#privacidade'); await p.waitForTimeout(400); v = await axeScan(p); ok(!v.length, 'política de privacidade ' + v.join('; '));
+      await p.context().close();
+      const q = await page(b); await user(q);
+      for (const r of ['hoje', 'plano', 'progresso', 'corpo', 'exercicios']) {
+        await q.goto(M + '#' + r); await q.reload(); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(300);
+        v = await axeScan(q); ok(!v.length, '#' + r + ' ' + v.join('; '));
+      }
+      await q.keyboard.press('Tab'); ok((await q.evaluate(() => document.activeElement.textContent)) === 'Pular para o conteúdo', 'primeiro Tab vai para "Pular para o conteúdo"'); }
 
     console.log('Avaliação corporal: estimativas');
     { const p = await page(b); await user(p);

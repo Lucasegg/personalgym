@@ -34,7 +34,8 @@ async function postHandler(req) {
   for (const l of Array.isArray(b.logs) ? b.logs.slice(0, 200) : []) {
     if (!l || typeof l.id !== 'string' || l.id.length > 40) continue;
     await sql`INSERT INTO ft_logs (user_id, id, body) VALUES (${uid}, ${l.id}, ${JSON.stringify(l)})
-      ON CONFLICT (user_id, id) DO NOTHING`;
+      ON CONFLICT (user_id, id) DO UPDATE SET body = EXCLUDED.body, updated_at = now()
+      WHERE NOT ft_logs.deleted AND coalesce((EXCLUDED.body->>'u')::bigint, 0) > coalesce((ft_logs.body->>'u')::bigint, 0)`;
   }
   for (const id of Array.isArray(b.deleted) ? b.deleted.slice(0, 200) : []) {
     if (typeof id !== 'string' || id.length > 40) continue;

@@ -22,6 +22,9 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Vídeos:** botão "Ver vídeo" abre a busca da execução no YouTube.
 - **Exercícios isométricos e de peso corporal:** prancha por tempo (com cronômetro no cartão) e carga extra opcional; calculadora de anilhas para barra olímpica; histórico das últimas cargas no cartão.
 - **Cardio:** check-in com modalidade, distância e intensidade; minutos semanais comparados à meta da OMS.
+- **Aquecimento calculado:** rampa de séries leves (≈50%, 70%, 85%) antes dos primeiros exercícios compostos.
+- **Editar treinos salvos** (data, duração, esforço, cargas, repetições); a versão mais recente sincroniza entre aparelhos.
+- **Resumo da semana** no Progresso e lembrete da semana passada na segunda e na terça.
 - **Recordes pessoais:** aviso ao bater a melhor marca (1RM estimado, tempo ou repetições) e lista no Progresso.
 - **No treino:** tela fica acesa enquanto há série registrada; vibração e bipe no fim do descanso.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
@@ -58,6 +61,14 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - Fontes Inter e Barlow Condensed hospedadas em `fonts/` (licença SIL OFL), sem chamadas ao Google.
 - Cabeçalhos de segurança em `vercel.json` (CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy); os testes aplicam os mesmos cabeçalhos.
 - Prévia para redes sociais: `og.png`.
+
+## Segurança do login
+
+O proxy `api/authproxy.js` limita tentativas por IP e por e-mail (registradas com hash em `ft_auth_attempts`): login 8 falhas por e-mail ou 20 por IP em 15 min; cadastro e códigos por e-mail 5 por hora. Em caso de erro no banco, o login segue liberado.
+
+## Acessibilidade
+
+Os testes rodam o axe-core nas telas principais e falham se houver problema grave ou crítico. Há link "Pular para o conteúdo", foco visível e aviso de fim de descanso para leitores de tela.
 
 ## Segurança do banco
 
