@@ -19,6 +19,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Avaliação corporal** (`#corpo`): peso, circunferências e bioimpedância; IMC, cintura/altura, cintura/quadril, % de gordura (bioimpedância ou US Navy), massa magra, FFMI, gasto calórico e proteína, com gráficos de evolução e protocolo de medida.
 - **Painel admin** (`#admin`): lista de usuários, promover/remover admin e abrir/fechar novos cadastros.
 - **Vídeos:** botão "Ver vídeo" abre a busca da execução no YouTube.
+- **Exercícios isométricos e de peso corporal:** prancha por tempo (com cronômetro no cartão) e carga extra opcional; calculadora de anilhas para barra olímpica; histórico das últimas cargas no cartão.
+- **Cardio:** check-in com modalidade, distância e intensidade; minutos semanais comparados à meta da OMS.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
 
 ## Dados e conta
@@ -42,5 +44,13 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - `npm run bundle` — regera `index.html`, `sw.js`, manifest e `auth.js`.
 - `build.py` — gera `index.html` (PWA) na raiz a partir do fonte.
 - `index.html`, `manifest.webmanifest`, `sw.js`, ícones — site estático publicado na Vercel.
+
+## Testes
+
+`npm test` roda os testes de ponta a ponta (Playwright) com um servidor simulado e com o cliente de login real. O GitHub Actions roda a cada push (`.github/workflows/testes.yml`).
+
+## Segurança do banco
+
+As funções usam o usuário restrito `ft_app`: leitura e escrita só nas tabelas `ft_*`, leitura de `neon_auth.user`/`session`, e duas funções `SECURITY DEFINER` (`ft_set_role`, `ft_delete_user`) para trocar papel de admin e excluir a própria conta. Snapshot automático diário com retenção de 7 dias.
 
 Não substitui avaliação médica ou de um profissional de educação física presencial.

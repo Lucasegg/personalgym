@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle": "python3 build.py && esbuild src/auth-entry.js --bundle --format=esm --minify --target=es2020 --outfile=auth.js"
+    "bundle": "python3 build.py && esbuild src/auth-entry.js --bundle --format=esm --minify --target=es2020 --alias:zod=./src/stubs/zod.js --alias:@supabase/auth-js=./src/stubs/supabase-auth.js --outfile=auth.js",
+    "test": "node tests/run.cjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
@@ -11,6 +12,7 @@
   },
   "devDependencies": {
     "@neondatabase/auth": "0.6.0-beta",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "playwright": "1.63.0"
   }
 }

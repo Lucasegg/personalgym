@@ -1,0 +1,24 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Gera o site e confere se está atualizado
+        run: |
+          npm run bundle
+          git diff --exit-code -- index.html sw.js manifest.webmanifest auth.js || (echo "Rode 'npm run bundle' e faça commit dos arquivos gerados." && exit 1)
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

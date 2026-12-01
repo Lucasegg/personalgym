@@ -10,10 +10,8 @@ async function postHandler(req) {
     const [r] = await sql`SELECT count(*)::int AS n FROM neon_auth."user" WHERE role LIKE '%admin%' AND id::text <> ${uid}`;
     if (!r.n) return json({ error: 'last_admin' }, 400);
   }
-  await sql`DELETE FROM ft_logs WHERE user_id = ${uid}`;
-  await sql`DELETE FROM ft_state WHERE user_id = ${uid}`;
-  await sql`DELETE FROM ft_messages WHERE user_id = ${uid}`;
-  await sql`DELETE FROM neon_auth."user" WHERE id::text = ${uid}`; // sessões e acessos saem em cascata
+  // função SECURITY DEFINER no banco: apaga treinos, estado, mensagens e o usuário (sessões em cascata)
+  await sql`SELECT public.ft_delete_user(${uid})`;
   return json({ ok: true });
 }
 

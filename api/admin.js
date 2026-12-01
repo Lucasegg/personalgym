@@ -27,8 +27,8 @@ async function postHandler(req) {
   if (b.action === 'role') {
     if (typeof b.id !== 'string' || !['admin', 'user'].includes(b.role)) return json({ error: 'bad_request' }, 400);
     if (b.id === g.uid && b.role !== 'admin') return json({ error: 'self_demote' }, 400);
-    const r = await sql`UPDATE neon_auth."user" SET role = ${b.role}, "updatedAt" = now() WHERE id::text = ${b.id} RETURNING id`;
-    if (!r.length) return json({ error: 'not_found' }, 404);
+    const [r] = await sql`SELECT public.ft_set_role(${b.id}, ${b.role}) AS n`;
+    if (!r.n) return json({ error: 'not_found' }, 404);
     return json({ ok: true });
   }
   if (b.action === 'signup') {
