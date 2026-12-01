@@ -21,6 +21,8 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Vídeos:** botão "Ver vídeo" abre a busca da execução no YouTube.
 - **Exercícios isométricos e de peso corporal:** prancha por tempo (com cronômetro no cartão) e carga extra opcional; calculadora de anilhas para barra olímpica; histórico das últimas cargas no cartão.
 - **Cardio:** check-in com modalidade, distância e intensidade; minutos semanais comparados à meta da OMS.
+- **Recordes pessoais:** aviso ao bater a melhor marca (1RM estimado, tempo ou repetições) e lista no Progresso.
+- **No treino:** tela fica acesa enquanto há série registrada; vibração e bipe no fim do descanso.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
 
 ## Dados e conta
@@ -48,6 +50,13 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 ## Testes
 
 `npm test` roda os testes de ponta a ponta (Playwright) com um servidor simulado e com o cliente de login real. O GitHub Actions roda a cada push (`.github/workflows/testes.yml`).
+
+## Site
+
+- Endereço: https://personalgym-app.vercel.app (os endereços antigos redirecionam).
+- Fontes Inter e Barlow Condensed hospedadas em `fonts/` (licença SIL OFL), sem chamadas ao Google.
+- Cabeçalhos de segurança em `vercel.json` (CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy); os testes aplicam os mesmos cabeçalhos.
+- Prévia para redes sociais: `og.png`.
 
 ## Segurança do banco
 

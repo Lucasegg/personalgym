@@ -7,6 +7,8 @@ src = open(os.path.join(ROOT, 'src', 'app.html'), encoding='utf-8').read()
 
 title = re.search(r'<title>.*?</title>', src).group(0)
 body = src.replace(title, '', 1)
+body = re.sub(r'<link rel="preconnect"[^>]*>\n?', '', body)
+body = re.sub(r'<link href="https://fonts.googleapis.com[^>]*>\n?', '', body)
 head = f"""<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -22,7 +24,20 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png"><link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>html{{-webkit-text-size-adjust:100%}}:root{{padding:env(safe-area-inset-top,0px) 0 0}}body{{margin:0}}img{{max-width:100%}}</style>
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="canonical" href="https://personalgym-app.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PersonalGym">
+<meta property="og:title" content="PersonalGym · Seu personal de bolso">
+<meta property="og:description" content="Plano de treino para o seu objetivo, readaptação após pausa, cargas sugeridas e acompanhamento da evolução. Em qualquer academia.">
+<meta property="og:url" content="https://personalgym-app.vercel.app/">
+<meta property="og:image" content="https://personalgym-app.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<style>@font-face{{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}}@font-face{{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}}@font-face{{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}}@font-face{{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}}@font-face{{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}}@font-face{{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}}html{{-webkit-text-size-adjust:100%}}:root{{padding:env(safe-area-inset-top,0px) 0 0}}body{{margin:0}}img{{max-width:100%}}</style>
 </head>
 <body>
 """
@@ -43,11 +58,11 @@ manifest = {
 }
 json.dump(manifest, open(os.path.join(OUT, 'manifest.webmanifest'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
-sw = """const C='ficha-v2';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','auth.js'])));self.skipWaiting()});
+sw = """const C='ficha-v3';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','auth.js','fonts/inter-latin-400-normal.woff2','fonts/inter-latin-600-normal.woff2','fonts/barlow-condensed-latin-700-normal.woff2'])));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).pathname.startsWith('/api/'))return;
- e.respondWith(fetch(e.request).then(r=>{if(r.ok&&(new URL(e.request.url).origin===location.origin||e.request.url.includes('fonts.g'))){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match('index.html'))))});
+ e.respondWith(fetch(e.request).then(r=>{if(r.ok&&new URL(e.request.url).origin===location.origin){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match('index.html'))))});
 """
 open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf-8').write(sw)
 print('ok')

@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const startMock = require('./mock-server.cjs');
 const ROOT = path.join(__dirname, '..');
+const SEC = (JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8')).headers.find(h => h.source === '/(.*)') || { headers: [] }).headers.reduce((o, h) => (o[h.key] = h.value, o), {});
 const M = 'http://localhost:8770/', R = 'http://localhost:8771/';
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
@@ -14,7 +15,7 @@ function staticServer(port) {
   return new Promise(r => { const s = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'); const f = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
-    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(res);
+    res.writeHead(200, { ...SEC, 'content-type': types[path.extname(f)] || 'text/plain' }); fs.createReadStream(f).pipe(res);
   }).listen(port, () => r(s)); });
 }
 
@@ -22,6 +23,7 @@ async function page(b, opts = {}) {
   const c = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', ...opts });
   const p = await c.newPage(); p.errs = [];
   p.on('pageerror', e => p.errs.push(e.message));
+  p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) p.errs.push('CSP: ' + m.text()); });
   return p;
 }
 
@@ -62,6 +64,19 @@ async function page(b, opts = {}) {
       await p.goto(M + '#progresso'); await p.waitForTimeout(400);
       ok((await p.$$eval('.kpi', e => e.map(x => x.textContent).find(t => t.includes('cardio')))).startsWith('60'), 'cardio intenso de 30 min conta 60 min (OMS)');
       ok(p.errs.length === 0, 'sem erros de JavaScript'); }
+
+    console.log('Recorde pessoal');
+    { const p = await page(b); await user(p);
+      await p.goto(M); await p.waitForTimeout(800);
+      for (const kg of ['60', '65']) {
+        await p.goto(M + '#hoje'); await p.waitForTimeout(400); await p.click('[data-a=sess][data-i="0"]'); await p.waitForTimeout(300);
+        const c0 = (await p.$$('.ex[data-i]'))[0]; const k = await c0.$('input[data-k=kg]'); await k.fill(kg); await k.dispatchEvent('input');
+        const r0 = await c0.$('input[data-k=r]'); await r0.fill('8'); await r0.dispatchEvent('input');
+        await c0.$eval('.chk', e => e.click()); await p.waitForTimeout(200); await p.click('[data-a=finish]'); await p.waitForTimeout(500);
+      }
+      ok(await p.isVisible('.prb') && (await p.textContent('.prb')).includes('65 kg × 8'), 'aviso de novo recorde ao superar a carga anterior');
+      ok((await p.textContent('main')).includes('Recordes pessoais'), 'lista de recordes no Progresso');
+      ok(p.errs.length === 0, 'sem erros (inclui violações de segurança CSP) ' + p.errs.join(' | ')); }
 
     console.log('Avaliação corporal: estimativas');
     { const p = await page(b); await user(p);

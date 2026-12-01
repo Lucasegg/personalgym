@@ -13,13 +13,24 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png"><link rel="icon" type="image/svg+xml" href="logo.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<style>html{-webkit-text-size-adjust:100%}:root{padding:env(safe-area-inset-top,0px) 0 0}body{margin:0}img{max-width:100%}</style>
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="canonical" href="https://personalgym-app.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PersonalGym">
+<meta property="og:title" content="PersonalGym · Seu personal de bolso">
+<meta property="og:description" content="Plano de treino para o seu objetivo, readaptação após pausa, cargas sugeridas e acompanhamento da evolução. Em qualquer academia.">
+<meta property="og:url" content="https://personalgym-app.vercel.app/">
+<meta property="og:image" content="https://personalgym-app.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<style>@font-face{font-family:'Inter';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format('woff2')}@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format('woff2')}@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}html{-webkit-text-size-adjust:100%}:root{padding:env(safe-area-inset-top,0px) 0 0}body{margin:0}img{max-width:100%}</style>
 </head>
 <body>
 
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday: a coach's tool used between sets, on a phone, sweaty hands
    IDEA the paper "ficha de treino" of a Brazilian gym, goals coded by Olympic plate colours
@@ -179,6 +190,7 @@ body.gated{padding-bottom:0}
 .hold{margin:4px 0 10px}.hold.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .dk .hold.on{color:#121212}
 .plate{margin:0 0 8px}
+.prb{border-color:color-mix(in srgb,var(--yel) 70%,transparent);background:color-mix(in srgb,var(--yel) 16%,var(--card))}
 .prog{height:10px;border-radius:99px;background:var(--bg);overflow:hidden;margin:8px 0 4px}
 .prog b{display:block;height:100%;background:var(--acc);border-radius:99px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
@@ -598,8 +610,22 @@ async function connect(){
 // ---------- Timer de descanso ----------
 let tEnd=0,tInt=null,actx=null;
 function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;$('#timer').hidden=false;clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-function tick(){const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
+function tick(){const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}}if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
 
+// ---------- Tela acesa durante o treino (Wake Lock) ----------
+let wakeLock=null;
+async function keepAwake(on){try{if(on&&'wakeLock' in navigator&&document.visibilityState==='visible'){if(!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){wakeLock=null}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&draft&&draft.start)keepAwake(true)});
+// ---------- Recordes pessoais ----------
+// Peso livre/máquina: maior 1RM estimado (Epley). Prancha: maior tempo. Peso do corpo sem carga: mais repetições.
+function prScore(e){const [p,v]=e.v.split(':'),t=isTempo(p,+v),kg=Math.max(0,...e.sets.map(x=>+x.kg||0));
+ if(t)return {val:Math.max(0,...e.sets.map(x=>+x.r||0)),unit:'s',kind:'tempo'};
+ if(!kg)return {val:Math.max(0,...e.sets.map(x=>+x.r||0)),unit:'reps',kind:'reps'};
+ let best=0,bs=null;e.sets.forEach(x=>{const v2=(+x.kg||0)*(1+Math.min(+x.r||0,15)/30);if(v2>best){best=v2;bs=x}});return {val:best,unit:'kg',kind:'1rm',set:bs}}
+function findPRs(log,prev){const out=[];log.ex.forEach(e=>{if(!e.sets.length)return;const sc=prScore(e);if(!sc.val)return;let old=0;prev.forEach(l=>l.ex.forEach(x=>{if(x.v===e.v&&x.sets.length){const o=prScore(x);if(o.kind===sc.kind&&o.val>old)old=o.val}}));if(old&&sc.val>old*1.001)out.push({v:e.v,sc,old})});return out}
+const prTxt=r=>r.sc.kind==='tempo'?`${r.sc.val} s (antes ${r.old} s)`:r.sc.kind==='reps'?`${r.sc.val} repetições (antes ${r.old})`:`${String(r.sc.set.kg).replace('.',',')} kg × ${r.sc.set.r} · 1RM estimado ${nfmt(r.sc.val,1)} kg (antes ${nfmt(r.old,1)})`;
+function allPRs(){const best={};[...LOGS].sort((a,b)=>a.date.localeCompare(b.date)).forEach(l=>l.ex.forEach(e=>{if(!e.sets.length)return;const sc=prScore(e);if(!sc.val)return;const b=best[e.v];if(!b||sc.val>b.sc.val)best[e.v]={sc,date:l.date}}));return Object.entries(best).sort((a,b)=>b[1].date.localeCompare(a[1].date))}
+let lastPRs=null;
 // ---------- Views ----------
 function cycleHTML(big){const w0=curWeek(),R=readaptWeeks(),n=Math.max(R+5,w0+1),ws=[];let mx=1;
  for(let w=0;w<n;w++){const s=weekSets(w);mx=Math.max(mx,s);ws.push([w,s,weekInfo(w)])}
@@ -783,8 +809,10 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
  return `<h2 style="font-size:clamp(30px,4.5vw,42px)">${LOGS.length?`${last4} ${last4===1?'treino':'treinos'} nas últimas 4 semanas`:'Seu progresso aparece aqui'}</h2>
  <p class="muted" style="margin:6px 0 16px">${LOGS.length?`Meta: ${meta} por semana. Constância é o que mais pesa na volta.`:'Conclua o primeiro treino na aba "Treino de hoje" e os gráficos começam a se formar.'}</p>
  <div class="kpis"><div class="kpi"><b>${(last4/4).toFixed(1).replace('.',',')}</b><span>treinos por semana (média de 4 semanas)</span></div><div class="kpi"><b>${streak}</b><span>semanas seguidas batendo a meta</span></div><div class="kpi"><b>${Math.round(tonn).toLocaleString('pt-BR')}</b><span>kg levantados nesta semana (carga × reps)</span></div><div class="kpi"><b>${LOGS.length}</b><span>registros no total (treinos e check-ins)</span></div><div class="kpi"><b>${cardioMin()}</b><span>min de cardio nesta semana (meta OMS: 150 moderados; intenso conta em dobro)</span></div></div>
+ ${lastPRs&&lastPRs.length?`<div class="banner ok prb"><b>${lastPRs.length===1?'Novo recorde pessoal!':lastPRs.length+' novos recordes pessoais!'}</b><ul style="margin:6px 0 0;padding-left:18px">${lastPRs.map(r=>`<li>${esc(vname(r.v))}: ${prTxt(r)}</li>`).join('')}</ul><button class="btn sm" data-a="prok" style="margin-top:8px">Boa!</button></div>`:''}
  <div class="grid2"><div>
   <div class="panel" style="margin-bottom:16px"><h3>Acompanhamento · últimas 12 semanas</h3><p class="small muted" style="margin:2px 0 10px">Cada quadrado é um dia; cada coluna, uma semana (a mais recente à direita).</p>${calHTML()}<div class="legend"><span><i style="background:var(--acc)"></i>Musculação</span><span><i style="background:var(--teal)"></i>Cardio</span><span><i style="background:var(--mute)"></i>Mobilidade</span><span><i style="box-shadow:inset 0 0 0 1px var(--line)"></i>Descanso</span></div><div style="margin-top:14px">${fichaHTML(false)}</div></div>
+  ${(()=>{const pr=allPRs().slice(0,10);return pr.length?`<div class="panel" style="margin-bottom:16px"><h3>Recordes pessoais</h3><p class="small muted" style="margin:2px 0 8px">Sua melhor marca em cada exercício: 1RM estimado (Epley) para cargas, tempo na prancha e repetições no peso do corpo.</p><div class="scroll"><table style="width:100%;border-collapse:collapse;font-size:14px">${pr.map(([v,b])=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 4px">${esc(vname(v))}</td><td style="text-align:right;white-space:nowrap"><b>${b.sc.kind==='1rm'?nfmt(b.sc.val,1)+' kg':b.sc.kind==='tempo'?b.sc.val+' s':b.sc.val+' reps'}</b></td><td style="text-align:right;white-space:nowrap;color:var(--mute);padding-left:10px">${fmtD(b.date)}</td></tr>`).join('')}</table></div></div>`:''})()}
   <div class="panel"><h3>Treinos de musculação por semana</h3><p class="small muted" style="margin:2px 0 8px">Últimas 12 semanas; a linha marca a meta de ${meta}. O número em cima é a carga interna (esforço × minutos).</p><div class="chart" id="chWeeks"></div></div>
   <div class="panel" style="margin-top:16px"><h3>Evolução por exercício</h3>
    ${used.length?`<select id="progEx" style="width:100%;margin:8px 0">${used.map(v=>`<option value="${v}" ${v===sel?'selected':''}>${esc(vname(v))}</option>`).join('')}</select><p class="small muted" style="margin:0 0 6px">1RM estimado (fórmula de Epley) da melhor série de cada treino; na prancha, o maior tempo. Pontos de academias diferentes têm cores diferentes.</p><div class="chart" id="chEx"></div><div class="legend" id="gymLeg"></div>`:'<p class="muted small">Sem registros ainda.</p>'}
@@ -1051,7 +1079,7 @@ function pTermos(){return docWrap('Termos de uso',`Ao criar uma conta ou usar o 
 function pPriv(){return docWrap('Política de privacidade',`Quais dados coletamos, por que, com quem compartilhamos e por quanto tempo guardamos. Última atualização: ${ATUAL}.`,
  sec('Dados que coletamos','<div class="scroll"><table class="dtab"><thead><tr><th>Dado</th><th>Para quê</th><th>Base legal (LGPD)</th></tr></thead><tbody><tr><td>Nome e e-mail</td><td>Criar e identificar sua conta, recuperar senha, responder contatos</td><td>Execução de contrato (art. 7º, V)</td></tr><tr><td>Senha</td><td>Autenticação. Guardada apenas como <i>hash</i> pelo provedor de login; ninguém da equipe a vê</td><td>Execução de contrato</td></tr><tr><td>Treinos, cargas, check-ins e preferências</td><td>Montar seu plano, sugerir cargas e mostrar sua evolução</td><td>Execução de contrato</td></tr><tr><td>Medidas corporais e dados de saúde</td><td>Calcular indicadores e mostrar a evolução</td><td>Consentimento (art. 11, I)</td></tr><tr><td>Mensagens do Fale com a equipe</td><td>Responder você</td><td>Legítimo interesse (art. 7º, IX)</td></tr><tr><td>Registros técnicos (IP, data e hora de acesso)</td><td>Segurança, prevenção de abuso e obrigação legal</td><td>Obrigação legal (Marco Civil, art. 15)</td></tr></tbody></table></div>')+
  sec('O que não fazemos','<ul><li>Não vendemos nem alugamos seus dados.</li><li>Não exibimos anúncios nem usamos rastreadores de publicidade.</li><li>Administradores do app veem apenas nome, e-mail, papel e a quantidade de treinos de cada conta, nunca o conteúdo dos treinos ou das medidas.</li></ul>')+
- sec('Com quem compartilhamos (operadores)','<ul><li><b>Neon</b> (banco de dados e login), com servidores na região de São Paulo (AWS sa-east-1).</li><li><b>Vercel</b> (hospedagem do site e das funções), que processa as requisições e mantém registros técnicos de acesso.</li><li><b>Google Fonts</b>, que fornece as fontes do site e recebe o endereço IP do navegador ao carregá-las.</li><li><b>YouTube</b>, somente quando você toca em "Ver vídeo", que abre o site do YouTube.</li></ul><p>Esses provedores podem processar dados fora do Brasil, com as salvaguardas previstas no art. 33 da LGPD.</p>')+
+ sec('Com quem compartilhamos (operadores)','<ul><li><b>Neon</b> (banco de dados e login), com servidores na região de São Paulo (AWS sa-east-1).</li><li><b>Vercel</b> (hospedagem do site e das funções), que processa as requisições e mantém registros técnicos de acesso.</li><li><b>YouTube</b>, somente quando você toca em "Ver vídeo", que abre o site do YouTube.</li></ul><p>Esses provedores podem processar dados fora do Brasil, com as salvaguardas previstas no art. 33 da LGPD.</p>')+
  sec('Armazenamento no aparelho','<p>Para funcionar offline, o app guarda uma cópia dos seus dados no armazenamento local do navegador (<i>localStorage</i>). Ao sair da conta, essa cópia é apagada do aparelho. Não usamos cookies de publicidade; o cookie de sessão serve apenas para manter você conectado.</p>')+
  sec('Por quanto tempo guardamos','<p>Enquanto sua conta existir. Ao excluir a conta, apagamos imediatamente conta, sessões, treinos, avaliações e mensagens. Registros técnicos de acesso podem ser mantidos pelo prazo exigido pelo Marco Civil da Internet (6 meses).</p>')+
  sec('Segurança','<p>Conexões criptografadas (HTTPS), senhas com <i>hash</i>, acesso aos dados restrito por conta e verificação de identidade em cada requisição. Nenhum sistema é 100% invulnerável; em caso de incidente relevante, avisaremos os titulares e a ANPD.</p>')+
@@ -1124,14 +1152,14 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('submit',e=>{if(e.target.id==='authform'){e.preventDefault();doAuth(authMode)}else if(e.target.id==='ctform'){e.preventDefault();sendContact()}});
 document.addEventListener('click',e=>{const op=document.querySelector('.acct[open]');if(op&&!e.target.closest('.acct'))op.open=false;const b=e.target.closest('[data-a]');if(!b)return;if(op&&b.closest('.acct'))op.open=false;const a=b.dataset.a,i=+b.dataset.i;
  if(a==='sess'){selSid=i;render()}
- else if(a==='discard'){draft=null;saveDraft();render()}
- else if(a==='done'){const j=+b.dataset.j,s=draft.ex[i].sets[j];s.done=!s.done;if(s.done){if(!s.r)s.r=String(topRep(prescribe(split()[draft.sid].slots[i],i,curWeek()).reps));if(!draft.start)draft.start=Date.now();const pr=prescribe(split()[draft.sid].slots[i],i,curWeek());startTimer(pr.rest[0],'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}saveDraft();render()}
+ else if(a==='discard'){draft=null;saveDraft();keepAwake(false);render()}
+ else if(a==='done'){const j=+b.dataset.j,s=draft.ex[i].sets[j];s.done=!s.done;if(s.done){if(!s.r)s.r=String(topRep(prescribe(split()[draft.sid].slots[i],i,curWeek()).reps));if(!draft.start)draft.start=Date.now();keepAwake(true);const pr=prescribe(split()[draft.sid].slots[i],i,curWeek());startTimer(pr.rest[0],'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}saveDraft();render()}
  else if(a==='hold'){if(HOLD&&HOLD.i===i){const sec=Math.round((Date.now()-HOLD.t)/1000),st=draft.ex[i].sets,j=st.findIndex(x=>!x.done);clearInterval(holdInt);HOLD=null;if(j>=0){st[j].r=String(sec);st[j].done=true;if(!draft.start)draft.start=Date.now();saveDraft();startTimer(50,'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}render()}else{HOLD={i,t:Date.now()};clearInterval(holdInt);holdInt=setInterval(()=>{const el=$('#holdt');if(el)el.textContent=Math.round((Date.now()-HOLD.t)/1000)+' s'},250);render()}}
  else if(a==='addset'){const st=draft.ex[i].sets;st.push({kg:st[st.length-1]?.kg||'',r:'',done:false});saveDraft();render()}
  else if(a==='rmset'){draft.ex[i].sets.pop();saveDraft();render()}
  else if(a==='finish'){const s=split()[draft.sid],dur=+($('#dur').value)||(draft.start?Math.max(1,Math.round((Date.now()-draft.start)/6e4)):0);
   const l={id:Date.now().toString(36),date:todayISO(),sid:draft.sid,letra:s.letra,nome:s.nome,gym:S.gym,dur:Math.min(240,dur),rpe:draft.rpe,nota:draft.nota.slice(0,500),semana:weekInfo(curWeek()).label,ex:draft.ex.map(e=>({v:vid(e.p,e.v),p:e.p,sets:e.sets.filter(x=>x.done).map(x=>({kg:+x.kg||0,r:+x.r||0}))})).filter(e=>e.sets.length)};
-  LOGS.push(l);saveLog(l);draft=null;saveDraft();selSid=null;$('#timer').hidden=true;clearInterval(tInt);location.hash='#progresso';if(route==='progresso')render()}
+  lastPRs=findPRs(l,LOGS);LOGS.push(l);saveLog(l);draft=null;saveDraft();selSid=null;keepAwake(false);$('#timer').hidden=true;clearInterval(tInt);location.hash='#progresso';if(route==='progresso')render()}
  else if(a==='goal'){S.perfil.obj=b.dataset.k;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(a==='addgym'){const n=$('#gymname').value.trim().slice(0,40);if(n&&!S.gyms.includes(n))S.gyms.push(n);if(n)S.gym=n;saveState();render()}
  else if(a==='saveaval'){const o={d:(cform.d&&cform.d<=todayISO())?cform.d:todayISO()},bad=[];AF.forEach(([k,t,u,mn,mx])=>{const raw=String(cform[k]??'').trim().replace(',','.');if(!raw)return;const v=parseFloat(raw);if(isNaN(v)||v<mn||v>mx)bad.push(t);else o[k]=v});
@@ -1150,6 +1178,7 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='resetcustom'){S.custom={};saveState();if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(a==='fseen'){ficha().seen=true;saveState();render()}
  else if(a==='login'||a==='signup'){doAuth(a)}
+ else if(a==='prok'){lastPRs=null;render()}
  else if(a==='delacct'){deleteAccount()}
  else if(a==='msgread'){adminAct({action:'msgread',id:b.dataset.id,read:b.dataset.r==='1'})}
  else if(a==='ctnew'){delete CT.sent;render()}
