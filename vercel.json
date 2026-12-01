@@ -57,29 +57,5 @@
       "source": "/api/auth/:path*",
       "destination": "/api/authproxy?__p=:path*"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "personalgym-khaki.vercel.app"
-        }
-      ],
-      "destination": "https://personalgym-app.vercel.app/:path*",
-      "permanent": false
-    },
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "personalgym-lucasegg.vercel.app"
-        }
-      ],
-      "destination": "https://personalgym-app.vercel.app/:path*",
-      "permanent": false
-    }
   ]
 }

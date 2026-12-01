@@ -36,8 +36,8 @@ async function page(b, opts = {}) {
       await p.goto(M); await p.waitForTimeout(700);
       ok(await p.isVisible('#landing') && !(await p.isVisible('main')), 'sem login mostra só a tela inicial');
       ok((await p.textContent('#landing .copy')).includes('Todos os direitos reservados'), 'rodapé com copyright');
-      await p.click('.hero [data-a=goauth][data-m=signup]'); await p.fill('#aname', 'Lucas'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter'); await p.waitForTimeout(900);
-      ok(await p.isVisible('main'), 'após criar conta, o app abre');
+      await p.click('.hero [data-a=goauth][data-m=signup]'); await p.fill('#aname', 'Lucas'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter');
+      ok(await p.waitForSelector('main', { state: 'visible', timeout: 8000 }).then(() => true, () => false), 'após criar conta, o app abre');
       await p.click('.chk'); await p.click('[data-a=finish]'); await p.waitForTimeout(400);
       await p.click('.acct summary'); await p.click('.acct [data-a=logout]'); await p.waitForTimeout(400);
       ok(await p.isVisible('#landing') && (await p.evaluate(() => localStorage.getItem('ft-logs'))) === null, 'sair volta à tela inicial e apaga dados locais');
