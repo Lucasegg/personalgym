@@ -25,6 +25,9 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Aquecimento calculado:** rampa de séries leves (≈50%, 70%, 85%) antes dos primeiros exercícios compostos.
 - **Editar treinos salvos** (data, duração, esforço, cargas, repetições); a versão mais recente sincroniza entre aparelhos.
 - **Resumo da semana** no Progresso e lembrete da semana passada na segunda e na terça.
+- **Ficha para imprimir ou salvar em PDF** (Plano), com colunas para anotar a carga de cada semana.
+- **Lembretes no calendário:** arquivo .ics com repetição semanal e alarme para Google Agenda ou Calendário do iPhone.
+- **Tema escuro opcional** (menu da conta) e **guia rápido** no primeiro treino.
 - **Recordes pessoais:** aviso ao bater a melhor marca (1RM estimado, tempo ou repetições) e lista no Progresso.
 - **No treino:** tela fica acesa enquanto há série registrada; vibração e bipe no fim do descanso.
 - **Base científica** com referências (ACSM, Schoenfeld, Pelland, Helms/Zourdos, OMS).
@@ -61,6 +64,10 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - Fontes Inter e Barlow Condensed hospedadas em `fonts/` (licença SIL OFL), sem chamadas ao Google.
 - Cabeçalhos de segurança em `vercel.json` (CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy); os testes aplicam os mesmos cabeçalhos.
 - Prévia para redes sociais: `og.png`.
+
+## Testes do servidor
+
+`tests/server.mjs` testa as funções da API (sincronização, admin, contato, limite de login, exclusão de conta) contra a ramificação Neon **ci-testes**, criada só com a estrutura (sem dados reais). Usa o segredo `CI_DATABASE_URL` do GitHub (usuário `ft_ci`, que só existe nessa ramificação) e a função `ft_ci_reset()` para preparar usuários de teste. Sem o segredo, o passo é pulado. Se o esquema do banco mudar, recrie a ramificação a partir da main.
 
 ## Segurança do login
 

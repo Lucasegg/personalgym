@@ -125,6 +125,23 @@ async function page(b, opts = {}) {
       ok(lg.ex[0].sets[0].kg === 102.5 && !!lg.u, 'editar treino salvo corrige a carga e marca a versão');
       ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Guia rápido, ficha para imprimir, lembretes no calendário, tema escuro');
+    { const p = await page(b, { acceptDownloads: true }); await user(p, { email: 'guia@teste.com', id: 'id-guia', name: 'Guia' });
+      await p.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+      await p.goto(M); await p.waitForSelector('main', { state: 'visible', timeout: 8000 });
+      ok(await p.isVisible('.tour'), 'guia rápido aparece no primeiro uso');
+      await p.click('[data-a=tourok]'); await p.waitForTimeout(200); ok(!(await p.isVisible('.tour')), 'guia some após "Entendi"');
+      await p.goto(M + '#plano'); await p.waitForTimeout(400); await p.click('[data-a=print]'); await p.waitForTimeout(200);
+      ok((await p.evaluate(() => window.__printed)) === 1 && (await p.$$eval('#printable table', e => e.length)) >= 2, 'ficha para imprimir com uma tabela por treino');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=remics]')]);
+      const ics = fs.readFileSync(await dl.path(), 'utf8');
+      ok(/RRULE:FREQ=WEEKLY;BYDAY=/.test(ics) && /BEGIN:VALARM/.test(ics) && /TZID=America\/Sao_Paulo/.test(ics), 'arquivo .ics com repetição semanal e alarme');
+      await p.click('.acct summary'); await p.click('.acct [data-a=theme]'); await p.waitForTimeout(300);
+      ok((await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'tema escuro ativa');
+      await p.reload(); await p.waitForSelector('main', { state: 'visible', timeout: 8000 }); await p.waitForTimeout(300);
+      const v = await axeScan(p); ok(!v.length, 'tema escuro sem problemas graves de acessibilidade ' + v.join('; '));
+      ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
     { const p = await page(b);
       await p.goto(M); await p.waitForTimeout(500);

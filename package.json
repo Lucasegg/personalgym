@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "bundle": "python3 build.py && esbuild src/auth-entry.js --bundle --format=esm --minify --target=es2020 --alias:zod=./src/stubs/zod.js --alias:@supabase/auth-js=./src/stubs/supabase-auth.js --outfile=auth.js",
-    "test": "node tests/run.cjs"
+    "test": "node tests/run.cjs",
+    "test:server": "node tests/server.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
