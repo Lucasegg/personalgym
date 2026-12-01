@@ -8,7 +8,19 @@ const SEC = (JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'))
 const M = 'http://localhost:8770/', R = 'http://localhost:8771/';
 let fails = 0;
 const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
-const user = (p, u = { email: 'lucas@teste.com', id: 'id-lucas', name: 'Lucas' }) => p.addInitScript(x => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify(x)); }, u);
+const user = (p, u = { email: 'lucas@teste.com', id: 'id-lucas', name: 'Lucas' }) => p.addInitScript(x => {
+  if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify(x));
+  // perfil já configurado (questionário feito), com 3 meses parado para os testes de readaptação
+  if (!localStorage.getItem('ft-state')) localStorage.setItem('ft-state', JSON.stringify({ perfil: { obj: 'hip', dias: 4, meses: 3, nivel: 'int', sit: 'parado', onb: true, inicio: new Date(Date.now() - ((new Date().getDay() + 6) % 7) * 864e5).toISOString().slice(0, 10) } }));
+}, u);
+async function onboard(p, sit, extra) {
+  await p.waitForSelector('[data-a=onb][data-k=sit]', { timeout: 8000 });
+  await p.click(`[data-a=onb][data-k=sit][data-v=${sit}]`);
+  if (extra) await extra();
+  await p.click('[data-a=onb][data-k=obj][data-v=def]'); await p.click('[data-a=onb][data-k=dias][data-v="4"]');
+  await p.click('[data-a=onbdone]');
+  return p.waitForSelector('main', { state: 'visible', timeout: 8000 }).then(() => true, () => false);
+}
 
 function staticServer(port) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
@@ -37,14 +49,27 @@ async function page(b, opts = {}) {
       await p.goto(M); await p.waitForTimeout(700);
       ok(await p.isVisible('#landing') && !(await p.isVisible('main')), 'sem login mostra só a tela inicial');
       ok((await p.textContent('#landing .copy')).includes('Todos os direitos reservados'), 'rodapé com copyright');
-      await p.click('.hero [data-a=goauth][data-m=signup]'); await p.fill('#aname', 'Lucas'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter');
-      const opened = await p.waitForSelector('main', { state: 'visible', timeout: 8000 }).then(() => true, () => false);
+      await p.click('.hero [data-a=goauth][data-m=signup]'); await p.waitForTimeout(150); await p.fill('#aname', 'Lucas'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter');
+      const sawOnb = await p.waitForSelector('[data-a=onb][data-k=sit]', { timeout: 8000 }).then(() => true, () => false);
+      if (!sawOnb) console.log('    diagnóstico:', JSON.stringify(await p.evaluate(() => ({ splash: !document.getElementById('splash').hidden, landing: !document.getElementById('landing').hidden, main: !!document.querySelector('main') && getComputedStyle(document.querySelector('main')).display, txt: document.body.innerText.slice(0, 160), hash: location.hash, card: (document.getElementById('authcard')||{}).innerText, mu: localStorage.getItem('mockuser'), vals: [...document.querySelectorAll('#authform input')].map(i => i.id + '=' + i.value.length) }))));
+      ok(sawOnb, 'conta nova vê o questionário inicial antes do app');
+      const opened = await onboard(p, 'ativo');
+      ok(!(await p.textContent('#sub')).includes('readaptação'), 'quem já treina e está ativo começa sem readaptação');
       if (!opened) console.log('    diagnóstico:', JSON.stringify({ erros: p.errs, cons: p.cons, card: (await p.textContent('#landing').catch(() => '')).slice(-200) }));
       ok(opened, 'após criar conta, o app abre');
       await p.click('.chk'); await p.click('[data-a=finish]'); await p.waitForTimeout(400);
       await p.click('.acct summary'); await p.click('.acct [data-a=logout]'); await p.waitForTimeout(400);
       ok(await p.isVisible('#landing') && (await p.evaluate(() => localStorage.getItem('ft-logs'))) === null, 'sair volta à tela inicial e apaga dados locais');
       ok(p.errs.length === 0, 'sem erros de JavaScript'); }
+
+    console.log('Questionário inicial: fase conforme a situação');
+    for (const [sit, extra, expect, label] of [['novo', null, 'adaptação inicial', 'iniciante tem adaptação inicial (A1, A2)'], ['parado', async p => p.click('[data-a=onb][data-k=meses][data-v="5"]'), 'readaptação · semana 1 de 4', 'parado há 4–6 meses tem 4 semanas de readaptação']]) {
+      const p = await page(b); await p.addInitScript(u => localStorage.setItem('mockuser', JSON.stringify(u)), { email: sit + '@teste.com', id: 'id-' + sit, name: 'Teste' });
+      await p.goto(M); const opened = await onboard(p, sit, extra && (() => extra(p)));
+      ok(opened && (await p.textContent('#sub')).includes(expect), label);
+      if (sit === 'novo') ok((await p.$$eval('.cycle .lb', e => e.map(x => x.textContent))).includes('A2'), 'barra do ciclo mostra A1/A2 para iniciante');
+      await p.context().close();
+    }
 
     console.log('Páginas institucionais sem login');
     { const p = await page(b);
@@ -55,7 +80,7 @@ async function page(b, opts = {}) {
 
     console.log('Treino: prancha por tempo, anilhas, cardio');
     { const p = await page(b); await user(p);
-      await p.goto(M); await p.waitForTimeout(800);
+      await p.goto(M); await p.waitForSelector("main", { state: "visible", timeout: 6000 }).catch(async () => console.log("    diagnóstico:", JSON.stringify(await p.evaluate(() => ({ splash: !document.getElementById("splash").hidden, landing: !document.getElementById("landing").hidden, txt: document.getElementById("landing").textContent.slice(0, 120), perfil: JSON.parse(localStorage.getItem("ft-state") || "{}").perfil, logs: (localStorage.getItem("ft-logs") || "").length })))));
       await p.click('[data-a=sess][data-i="1"]'); await p.waitForTimeout(300);
       const last = (await p.$$('.ex[data-i]')).pop();
       ok((await last.$eval('.set.hd', e => e.textContent)).includes('segundos'), 'prancha registrada em segundos, carga opcional');
@@ -107,11 +132,11 @@ async function page(b, opts = {}) {
         return j(404, {}); });
       await p.route('**/api/sync', r => { bearer = r.request().headers().authorization || null; return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().method() === 'GET' ? { isAdmin: false, state: null, stateUpdatedAt: 0, logs: [], deleted: [] } : { ok: true }) }); });
       await p.goto(R); await p.waitForTimeout(1200);
-      await p.click('.hero [data-a=goauth][data-m=login]'); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'errada99'); await p.press('#apass', 'Enter'); await p.waitForTimeout(800);
+      await p.click('.hero [data-a=goauth][data-m=login]'); await p.waitForTimeout(150); await p.fill('#aemail', 'lucas@teste.com'); await p.fill('#apass', 'errada99'); await p.press('#apass', 'Enter'); await p.waitForTimeout(800);
       ok((await p.textContent('#authcard')).includes('E-mail ou senha incorretos'), 'senha errada mostra a mensagem certa');
       ok((await p.inputValue('#aemail')) === 'lucas@teste.com', 'e-mail continua preenchido após erro');
       await p.fill('#apass', 'senha1234'); await p.press('#apass', 'Enter'); await p.waitForTimeout(1500);
-      ok(await p.isVisible('main'), 'senha certa entra no app');
+      ok(await p.waitForSelector('main:visible, [data-a=onb][data-k=sit]', { timeout: 8000 }).then(() => true, () => false), 'senha certa entra (conta sem dados vai para o questionário inicial)');
       ok(bearer === 'Bearer aaa.bbb.ccc', 'sincronização envia o token JWT correto');
       ok(p.errs.length === 0, 'sem erros de JavaScript'); }
   } catch (e) { console.error(e); fails++; }

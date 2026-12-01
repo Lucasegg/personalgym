@@ -413,7 +413,7 @@ const L='ABCDEF';
 const todayISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const mondayISO=()=>{const d=new Date();const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 const fmtD=iso=>{const [y,m,d]=iso.slice(0,10).split('-');return d+'/'+m};
-const defaults=()=>({perfil:{obj:'hip',dias:4,meses:3,nivel:'int',inicio:mondayISO()},swaps:{},gyms:['Smart Fit','Gaviões','Skyfit'],gym:'Smart Fit',pesos:[],aval:[]});
+const defaults=()=>({perfil:{obj:'hip',dias:3,meses:0,nivel:'int',sit:'',inicio:mondayISO()},swaps:{},gyms:['Smart Fit','Gaviões','Skyfit'],gym:'Smart Fit',pesos:[],aval:[]});
 let S=defaults(),LOGS=[],draft=null,mode='local',colRef=null,saveT=null,saving=Promise.resolve();
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -430,7 +430,7 @@ const RFROM=m=>m<1?0:Math.min(4,Math.max(2,Math.round(m)));
 const readaptWeeks=()=>ficha().R;
 // Cada ficha tem seu próprio ciclo: readaptação (só se necessário) → bloco de 4 semanas → deload → nova ficha.
 function weekInfo(w){const f=ficha(),R=f.R;
- if(w<R)return {tipo:'r',frac:.5+.5*w/R,rirAdd:Math.min(3,R-w),extra:0,label:`Ficha ${f.n} · readaptação · semana ${w+1} de ${R}`,short:'R'+(w+1)};
+ if(w<R)return {tipo:'r',frac:.5+.5*w/R,rirAdd:Math.min(3,R-w),extra:0,label:`Ficha ${f.n} · ${f.kind==='adapt'?'adaptação inicial':'readaptação'} · semana ${w+1} de ${R}`,short:(f.kind==='adapt'?'A':'R')+(w+1)};
  const k=(w-R)%5,b=Math.floor((w-R)/5)+1;
  if(k===4)return {tipo:'d',frac:.6,rirAdd:2,extra:0,label:`Ficha ${f.n} · semana de recuperação (deload)`,short:'D'};
  return {tipo:'b',frac:1,rirAdd:k===0?1:k===3?-1:0,extra:k>=2&&S.perfil.obj!=='sed'?1:0,label:`Ficha ${f.n} · ${b>1?'bloco extra · ':''}semana ${k+1} de 4`,short:'S'+(k+1)};}
@@ -549,14 +549,14 @@ async function syncAll(){if(!NA||!acct.user||acct.busy)return;acct.busy=true;req
   if(push||localOnly.length||delNew.length){if(!S.updatedAt)S.updatedAt=Date.now();await api('POST',{state:push?S:undefined,stateUpdatedAt:S.updatedAt,logs:localOnly,deleted:delNew})}
   persistLocal();acct.last=Date.now();acct.msg=''}
  catch(e){if(e.message==='auth'){acct.user=null;acct.msg='Sua sessão expirou. Entre de novo para sincronizar.'}else if(e.message==='net')acct.msg='Sem conexão agora. Seus treinos ficam no aparelho e sincronizam quando a internet voltar.';else acct.msg='Não foi possível sincronizar agora'+(e.detail?' ['+e.detail+']':' ['+String(e.message||e).slice(0,80)+']')+'. Seus treinos continuam salvos no aparelho.'}
- acct.busy=false;requestRender()}
+ acct.busy=false;acct.synced=true;requestRender()}
 addEventListener('online',()=>syncAll());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncAll()});
 // O cliente de login LANÇA erros da API (ex.: senha errada = 401) em vez de devolvê-los: tratar os dois casos.
 const isApiErr=e=>!!e&&(e.name==='AuthApiError'||e.__isAuthError||typeof e.status==='number'||!!e.code);
 function loginMsg(e){const c=((e&&e.code)||'')+' '+((e&&e.message)||'');return /SIGNUP_CLOSED|fechad/i.test(c)?'Novos cadastros estão fechados no momento.':/exist|already/i.test(c)?'Esse e-mail já tem conta. Use "Entrar".':/password.*(short|length|least)|too short/i.test(c)?'A senha precisa ter pelo menos 8 caracteres.':/invalid email or password|credential|INVALID_EMAIL_OR_PASSWORD/i.test(c)?'E-mail ou senha incorretos.':/invalid.*email/i.test(c)?'Digite um e-mail válido.':/too many|rate/i.test(c)?'Muitas tentativas. Aguarde alguns minutos.':'Não deu certo: '+((e&&e.message)||'tente de novo.')}
 const netMsg='Sem conexão com o servidor de login. Tente de novo com internet.';
-async function doAuth(kind){const em=$('#aemail').value.trim(),pw=$('#apass').value,nm=($('#aname')?.value||'').trim();AF2.email=em;if(nm)AF2.name=nm;
+async function doAuth(kind){const em=$('#aemail').value.trim(),pw=$('#apass').value,nm=($('#aname')?.value||'').trim();AF2.email=em;if(nm)AF2.name=nm;delete AF2.pass;
  if(!/^\S+@\S+\.\S+$/.test(em)){acct.msg='Digite um e-mail válido.';return render()}
  if(pw.length<8){acct.msg='A senha precisa ter pelo menos 8 caracteres.';return render()}
  acct.busy=true;acct.msg='';render();
@@ -707,9 +707,9 @@ function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
  const s=sp[selSid],busy=draft.ex.some(e=>e.sets.some(x=>x.done)),rd=draft.ready,score=(rd.sono+rd.energia+(6-rd.dor))/3;
  const nx=nextSession();
  const ready=score<=2.4?`<div class="banner"><b>Dia de pegar leve.</b> Sono, energia ou dor não estão bons: tire 1 série de cada exercício composto e mantenha pelo menos 3 repetições sobrando. Treinar um pouco ainda é melhor que faltar.</div>`:'';
- const rIntro=wi.tipo==='r'?`<div class="banner ok"><b>Fase de readaptação (${readaptWeeks()} semanas).</b> ${ficha().n===1?`Depois de ${S.perfil.meses} meses parado`:'Depois do tempo sem treinar'}, você perdeu menos do que imagina e recupera rápido, mas tendões e articulações se readaptam mais devagar que o músculo. Volume reduzido e longe da falha: a dor muscular tardia deve ser leve.</div>`:wi.tipo==='d'?`<div class="banner ok"><b>Semana de deload.</b> Menos séries e mais repetições sobrando para dissipar a fadiga. Mantenha as cargas.</div>`:'';
+ const rIntro=wi.tipo==='r'&&ficha().kind==='adapt'?`<div class="banner ok"><b>Fase de adaptação inicial (${readaptWeeks()} semanas).</b> Como você está começando, estas semanas são para aprender os movimentos com cargas leves, sentir o esforço e deixar músculos, tendões e articulações se acostumarem. Foque na técnica; a carga sobe depois.</div>`:wi.tipo==='r'?`<div class="banner ok"><b>Fase de readaptação (${readaptWeeks()} semanas).</b> ${ficha().n===1&&S.perfil.meses?`Depois de ${S.perfil.meses} ${S.perfil.meses==1?'mês':'meses'} parado`:'Depois do tempo sem treinar'}, você perdeu menos do que imagina e recupera rápido, mas tendões e articulações se readaptam mais devagar que o músculo. Volume reduzido e longe da falha: a dor muscular tardia deve ser leve.</div>`:wi.tipo==='d'?`<div class="banner ok"><b>Semana de deload.</b> Menos séries e mais repetições sobrando para dissipar a fadiga. Mantenha as cargas.</div>`:'';
  return `
- <section style="margin-bottom:18px">${cycleHTML(false)}<div class="legend"><span><i style="background:var(--grn)"></i>Readaptação</span><span><i style="background:var(--acc)"></i>Treino (${esc(g.n)})</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>Deload</span><span>Altura = séries na semana</span></div></section>
+ <section style="margin-bottom:18px"><p class="small muted" style="margin:0 0 6px">Ciclo da ficha ${ficha().n}: ${readaptWeeks()?`${readaptWeeks()} semanas de ${ficha().kind==='adapt'?'adaptação':'readaptação'}, depois `:''}4 semanas de evolução e 1 de recuperação</p>${cycleHTML(false)}<div class="legend"><span><i style="background:var(--grn)"></i>${ficha().kind==='adapt'?'Adaptação inicial':'Readaptação'}</span><span><i style="background:var(--acc)"></i>Treino (${esc(g.n)})</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>Deload</span><span>Altura = séries na semana</span></div></section>
  <div class="hoje"><div class="h-main">
   <h2 style="font-size:clamp(30px,4.5vw,42px)">Treino ${s.letra} · ${esc(s.nome)}</h2>
   <p class="muted" style="margin:6px 0 0">${esc(wi.label)} · semana ${w+1} da ficha${selSid===nx?' · este é o próximo da sequência':''}</p>
@@ -769,8 +769,8 @@ function vPlano(){const P=S.perfil,g=G[P.obj],w=curWeek(),sp=split(),mv=muscleVo
  return `<div class="grid2"><div>
  <h2 style="font-size:clamp(30px,4.5vw,42px)">Seu ciclo de treino</h2>
  <p class="muted" style="margin:6px 0 16px">Ficha ${ficha().n}: ${readaptWeeks()?`${readaptWeeks()} semanas de readaptação, depois `:''}4 semanas de evolução e 1 de recuperação; aí o app monta a próxima ficha. Cada coluna é uma semana; o número é o total de séries.</p>
- <div class="panel">${cycleHTML(true)}<div class="legend"><span><i style="background:var(--grn)"></i>Readaptação: volume de 50% subindo, longe da falha</span><span><i style="background:var(--acc)"></i>Bloco: semanas 3–4 ganham 1 série nos 2 primeiros exercícios</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>Deload: ~60% das séries</span></div></div>
- <h2 style="margin-top:28px;font-size:30px">Objetivo</h2>
+ <div class="panel">${cycleHTML(true)}<div class="legend"><span><i style="background:var(--grn)"></i>${ficha().kind==='adapt'?'Adaptação inicial':'Readaptação'}: volume de 50% subindo, longe da falha</span><span><i style="background:var(--acc)"></i>Bloco: semanas 3–4 ganham 1 série nos 2 primeiros exercícios</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>Deload: ~60% das séries</span></div></div>
+ <div class="row" style="margin-top:28px;justify-content:space-between"><h2 style="font-size:30px">Objetivo</h2><button class="btn sm" data-a="redoonb">${pendingOnb?'Confirmar: refazer questionário':'Refazer questionário inicial'}</button></div>
  <div class="goals" style="margin-top:10px">${Object.entries(G).map(([k,x])=>`<button class="goal" data-a="goal" data-k="${k}" aria-pressed="${k===P.obj}" style="--c:${x.c}"><b><span class="plate"></span>${x.n}</b><span class="muted">${x.d}</span></button>`).join('')}</div>
  <div class="form">
   <label class="f">Dias por semana<select data-p="dias">${[2,3,4,5,6].map(n=>`<option value="${n}" ${+P.dias===n?'selected':''}>${n} dias</option>`).join('')}</select></label>
@@ -1005,7 +1005,7 @@ function authCard(){const msg=acct.msg?`<p class="small" style="margin:10px 0 0"
  const su=authMode==='signup';
  return `<div class="authcard" id="authcard"><div class="atabs" role="tablist"><button data-a="amode" data-m="login" aria-pressed="${!su}">Entrar</button><button data-a="amode" data-m="signup" aria-pressed="${su}">Criar conta</button></div>
  <h2 style="font-size:28px;margin-bottom:4px">${su?'Comece agora, é grátis':'Bem-vindo de volta'}</h2><p class="small muted" style="margin:0 0 14px">${su?'Crie sua conta e monte seu plano em 1 minuto.':'Entre para ver seu treino de hoje.'}</p>
- <form id="authform" style="display:grid;gap:10px">${su?`<input id="aname" autocomplete="given-name" placeholder="Seu nome" aria-label="Nome" value="${esc(AF2.name||'')}">`:''}<input id="aemail" type="email" autocomplete="email" placeholder="E-mail" aria-label="E-mail" required value="${esc(AF2.email||'')}"><input id="apass" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="${su?'Crie uma senha (mín. 8 caracteres)':'Senha'}" aria-label="Senha" required>
+ <form id="authform" style="display:grid;gap:10px">${su?`<input id="aname" autocomplete="given-name" placeholder="Seu nome" aria-label="Nome" value="${esc(AF2.name||'')}">`:''}<input id="aemail" type="email" autocomplete="email" placeholder="E-mail" aria-label="E-mail" required value="${esc(AF2.email||'')}"><input id="apass" value="${esc(AF2.pass||'')}" type="password" autocomplete="${su?'new-password':'current-password'}" placeholder="${su?'Crie uma senha (mín. 8 caracteres)':'Senha'}" aria-label="Senha" required>
  <button class="btn lg red" type="submit" ${acct.busy?'disabled':''}>${acct.busy?'Aguarde…':su?'Criar minha conta':'Entrar'}</button></form>
  ${su?'':`<p style="margin:10px 0 0;text-align:center"><button class="btn sm" style="border:0;background:none;color:var(--red);text-decoration:underline;min-height:0" data-a="forgot">Esqueci minha senha</button></p>`}${msg}</div>`}
 function vLanding(){const demo=EX.squat;
@@ -1098,6 +1098,32 @@ async function sendContact(){CT.name=$('#ctname').value;CT.email=$('#ctemail').v
 const PAGEV={faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pContato};
 const pageShell=k=>`<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Personal<span>Gym</span></b></a><div class="row"><a class="btn sm" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Início</a><button class="btn sm red" data-a="goauth" data-m="login">Entrar</button></div></header></section><div class="wrap" style="padding-block:32px 48px">${PAGEV[k]()}</div><footer class="wrap lg-foot">${footHTML()}</footer>`;
 
+// ---------- Boas-vindas: questionário inicial (define a fase e o plano) ----------
+const ONB={sit:'',meses:3,anos:'int',obj:'',dias:3,sexo:'',nasc:'',altura:''};
+let onbForce=false,pendingOnb=false;
+const needsOnb=()=>onbForce||(!S.perfil.onb&&!LOGS.length&&!(S.fichas&&S.fichas.length>1));
+function onbPlan(){const o=ONB,R=o.sit==='novo'?2:o.sit==='parado'?RFROM(+o.meses):0;
+ const sp=o.dias<=3?'corpo inteiro':o.dias===4?'superiores e inferiores':o.dias===5?'superiores, inferiores, empurrar, puxar e pernas':'empurrar, puxar e pernas (2×)';
+ return {R,txt:`${o.dias}× por semana (${sp}). ${R?`Começa com ${R} semanas de ${o.sit==='novo'?'adaptação inicial':'readaptação'}, `:'Sem readaptação: começa direto no bloco de evolução, '}depois 4 semanas de evolução e 1 de recuperação.`}}
+function vOnb(){const o=ONB,P=onbPlan(),ch=(k,v,t,sub)=>`<button type="button" class="goal" data-a="onb" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}"><b>${t}</b>${sub?`<span class="muted">${sub}</span>`:''}</button>`,pill=(k,v,t)=>`<button type="button" class="btn sm" data-a="onb" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${t}</button>`;
+ const ready=o.sit&&o.obj;
+ return `<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand"><svg aria-hidden="true"><use href="#logo"/></svg><b>Personal<span>Gym</span></b></a><div class="row"><button class="btn sm" data-a="logout">Sair</button></div></header></section>
+ <div class="wrap" style="padding-block:28px 56px;max-width:900px"><h1 style="font:700 clamp(34px,5vw,50px)/1.05 'Barlow Condensed',sans-serif;margin:0 0 8px">Vamos montar seu plano${acct.user&&acct.user.name?', '+esc(acct.user.name.split(' ')[0]):''}</h1><p class="muted" style="margin:0 0 22px">Responda em 1 minuto. Isso define se você precisa de uma fase de adaptação e como o treino começa.</p>
+ <div class="panel" style="margin-bottom:14px"><h3>1. Qual é a sua situação hoje?</h3><div class="goals" style="margin-top:10px">${ch('sit','novo','Estou começando','Nunca treinei ou treinei muito pouco.')}${ch('sit','ativo','Já treino e estou ativo','Treinei nas últimas semanas: só troquei de academia ou quero um plano.')}${ch('sit','parado','Já treinei, mas estou parado','Fiquei um tempo sem treinar e vou voltar.')}</div>
+  ${o.sit==='parado'?`<p style="margin:14px 0 6px;font-weight:600">Há quanto tempo está parado?</p><div class="row">${[[1,'Até 1 mês'],[2,'2 meses'],[3,'3 meses'],[5,'4 a 6 meses'],[8,'Mais de 6 meses']].map(([v,t])=>pill('meses',v,t)).join('')}</div>`:''}
+  ${o.sit&&o.sit!=='novo'?`<p style="margin:14px 0 6px;font-weight:600">Há quanto tempo você treina, somando tudo?</p><div class="row">${[['ini','Menos de 1 ano'],['int','1 a 4 anos'],['ava','Mais de 4 anos']].map(([v,t])=>pill('anos',v,t)).join('')}</div>`:''}</div>
+ <div class="panel" style="margin-bottom:14px"><h3>2. Qual é o seu objetivo principal?</h3><div class="goals" style="margin-top:10px">${Object.entries(G).map(([k,x])=>`<button type="button" class="goal" data-a="onb" data-k="obj" data-v="${k}" aria-pressed="${o.obj===k}" style="--c:${x.c}"><b><span class="plate"></span>${x.n}</b><span class="muted">${x.d}</span></button>`).join('')}</div></div>
+ <div class="panel" style="margin-bottom:14px"><h3>3. Quantos dias por semana você consegue treinar?</h3><div class="row" style="margin-top:10px">${[2,3,4,5,6].map(d=>pill('dias',d,d+' dias')).join('')}</div><p class="small muted" style="margin:8px 0 0">${o.sit==='novo'?'Para quem está começando, 2 a 3 dias costuma ser o ideal (ACSM).':'Escolha o que você consegue manter de verdade: constância vale mais que volume.'}</p></div>
+ <details class="panel" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:600">4. Opcional: dados para a avaliação corporal</summary><div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="f">Sexo<select id="onbsexo"><option value="">—</option><option value="m" ${o.sexo==='m'?'selected':''}>Masculino</option><option value="f" ${o.sexo==='f'?'selected':''}>Feminino</option></select></label><label class="f">Ano nasc.<input id="onbnasc" inputmode="numeric" maxlength="4" placeholder="1990" value="${esc(o.nasc)}"></label><label class="f">Altura (cm)<input id="onbalt" inputmode="numeric" maxlength="3" placeholder="175" value="${esc(o.altura)}"></label></div></details>
+ <div class="panel" style="border-color:var(--red)"><h3>Seu plano</h3><p style="margin:6px 0 12px">${ready?esc(P.txt):'Responda a situação e o objetivo para ver o plano.'}</p><button class="btn lg red" data-a="onbdone" ${ready?'':'disabled'} style="width:100%">Montar meu plano</button><p class="small muted" style="margin:8px 0 0">Você pode mudar tudo depois em Plano e objetivo.</p></div></div>
+ <footer class="wrap lg-foot">${footHTML()}</footer>`}
+function finishOnb(){const o=ONB,P=onbPlan(),pf=S.perfil;
+ o.sexo=$('#onbsexo')?.value||o.sexo;o.nasc=$('#onbnasc')?.value||o.nasc;o.altura=$('#onbalt')?.value||o.altura;
+ pf.sit=o.sit;pf.meses=o.sit==='parado'?+o.meses:0;pf.nivel=o.sit==='novo'?'ini':o.anos;pf.obj=o.obj;pf.dias=+o.dias;pf.inicio=mondayISO();
+ if(o.sexo)pf.sexo=o.sexo;const n=parseInt(o.nasc);if(n>1900&&n<=new Date().getFullYear()-10)pf.nasc=n;const a=parseInt(o.altura);if(a>100&&a<250)pf.altura=a;
+ const prevN=onbForce&&S.fichas&&S.fichas.length?S.fichas[S.fichas.length-1].n:0;S.fichas=prevN?[...S.fichas,{n:prevN+1,d:pf.inicio,R:P.R,kind:o.sit==='novo'?'adapt':o.sit==='parado'?'readapt':null,notes:['Plano refeito pelo questionário inicial.']}]:[{n:1,d:pf.inicio,R:P.R,kind:o.sit==='novo'?'adapt':o.sit==='parado'?'readapt':null}];S.swaps={};pf.onb=true;onbForce=false;
+ draft=null;saveDraft();selSid=null;saveState();route='hoje';try{history.replaceState(null,'','#hoje')}catch(e){}window.scrollTo(0,0);render()}
+
 // ---------- Painel admin ----------
 const ADM={data:null,busy:false,msg:'',pend:null};
 async function loadAdmin(){if(!NA||!acct.user)return;ADM.busy=true;render();try{ADM.data=await api('GET',null,'/api/admin');ADM.msg=''}catch(e){ADM.msg=e.message==='auth'?'Entre na sua conta para ver o painel.':e.detail&&/403/.test(e.detail)?'Seu usuário não é admin.':'Não foi possível carregar o painel'+(e.detail?' ['+e.detail+']':'')+'.'}ADM.busy=false;render()}
@@ -1120,14 +1146,17 @@ let route='hoje',progEx=null,pendingDel=null,needRender=false,importMsg='';
 const VIEWS={faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pContato,admin:vAdmin,corpo:vCorpo,hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
 let rendering=false;
 function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{renderNow()}finally{rendering=false}}
-function renderNow(){if(STANDALONE){const sp=$('#splash'),ld=$('#landing');if(!acct.ready){document.body.classList.add('gated');sp.hidden=false;ld.hidden=true;return}sp.hidden=true;if(!gateOpen()){document.body.classList.add('gated');document.body.classList.remove('dk');document.documentElement.style.setProperty('--acc','#d9312b');document.documentElement.style.setProperty('--acct','#d9312b');ld.hidden=false;const ph=location.hash.slice(1);ld.innerHTML=PAGEV[ph]?pageShell(ph):vLanding();return}document.body.classList.remove('gated');ld.hidden=true;ld.innerHTML=''}
+function renderNow(){if(STANDALONE){const sp=$('#splash'),ld=$('#landing');if(!acct.ready){document.body.classList.add('gated');sp.hidden=false;ld.hidden=true;return}sp.hidden=true;if(!gateOpen()){document.body.classList.add('gated');document.body.classList.remove('dk');document.documentElement.style.setProperty('--acc','#d9312b');document.documentElement.style.setProperty('--acct','#d9312b');ld.hidden=false;const ph=location.hash.slice(1);ld.innerHTML=PAGEV[ph]?pageShell(ph):vLanding();return}if(needsOnb()&&!PAGEV[location.hash.slice(1)]){document.body.classList.add('gated');if(acct.user&&!acct.synced&&!onbForce){try{document.activeElement&&document.activeElement.blur()}catch(e){}sp.hidden=false;ld.hidden=true;return}sp.hidden=true;ld.hidden=false;ld.innerHTML=vOnb();return}document.body.classList.remove('gated');ld.hidden=true;ld.innerHTML=''}
  const g=G[S.perfil.obj];document.documentElement.style.setProperty('--acc',g.c);document.documentElement.style.setProperty('--acct',g.t);document.body.classList.toggle('dk',!!g.dk);
  $('#sub').innerHTML=`<span class="plate"></span>${esc(g.n)} · ${S.perfil.dias}× por semana · ${esc(weekInfo(curWeek()).label)}`;
  const wasOpen=!!document.querySelector('.acct[open]');$('#status').innerHTML=STANDALONE?(acct.user?`<details class="acct" ${wasOpen?'open':''}><summary aria-label="Conta"><span class="av">${esc((acct.user.name||acct.user.email||'?').trim().charAt(0).toUpperCase())}</span><span class="em">${esc(acct.user.name||acct.user.email)}</span><span class="dotst ${acct.msg?'warn':''}" title="${acct.msg?'Sincronização pendente':'Sincronizado'}"></span></summary><div class="menu"><p><b>${esc(acct.user.name||'Minha conta')}</b><br><span class="small muted">${esc(acct.user.email||'')}</span></p><p class="small ${acct.msg?'':'muted'}">${acct.busy?'Sincronizando…':acct.msg?esc(acct.msg):acct.last?'Sincronizado às '+new Date(acct.last).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Conectado'}</p><button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button><a class="btn sm" href="#progresso" style="text-decoration:none;display:flex">Conta e backup</a>${acct.admin?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel admin</a>`:''}<button class="btn sm" data-a="logout">Sair</button></div></details>`:`<a class="btn sm pri" href="#progresso" style="text-decoration:none;display:inline-flex;align-items:center">Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+route));
+ if(!STANDALONE&&needsOnb()){$('#view').innerHTML=vOnb();return}
  $('#view').innerHTML=VIEWS[route]();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
-function requestRender(){const a=document.activeElement;if(a&&a.matches('#view input,#view textarea,#landing input'))needRender=true;else render()}
-document.addEventListener('focusout',()=>setTimeout(()=>{if(needRender&&!document.activeElement?.matches('#view input,#view textarea'))render()},50));
+// adia o redesenho só se a pessoa estiver digitando num campo visível (não perde o que está digitando)
+const typing=()=>{const a=document.activeElement;return !!a&&a.isConnected&&a.matches('#view input,#view textarea,#landing input')&&a.offsetParent!==null};
+function requestRender(){if(typing())needRender=true;else render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(needRender&&!typing())render()},50));
 function go(){const h=location.hash.slice(1);route=VIEWS[h]?h:'hoje';render();window.scrollTo(0,0);if(typeof acct!=='undefined'&&acct.ready&&Date.now()-acct.last>20000)syncAll()}
 addEventListener('hashchange',go);
 const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
@@ -1136,6 +1165,7 @@ const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.k&&draft){draft.ex[+t.dataset.i].sets[+t.dataset.j][t.dataset.k]=t.value.replace(',','.');saveDraft()}
  if(t.id==='nota'&&draft){draft.nota=t.value;saveDraft()}
+ if(t.id==='aemail')AF2.email=t.value;else if(t.id==='aname')AF2.name=t.value;else if(t.id==='apass')AF2.pass=t.value;
  if(t.dataset.c&&cform){cform[t.dataset.c]=t.value;liveEst()}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
@@ -1178,6 +1208,9 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='resetcustom'){S.custom={};saveState();if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(a==='fseen'){ficha().seen=true;saveState();render()}
  else if(a==='login'||a==='signup'){doAuth(a)}
+ else if(a==='onb'){const k=b.dataset.k,v=b.dataset.v;ONB.sexo=$('#onbsexo')?.value||ONB.sexo;ONB.nasc=$('#onbnasc')?.value||ONB.nasc;ONB.altura=$('#onbalt')?.value||ONB.altura;ONB[k]=k==='dias'||k==='meses'?+v:v;if(k==='sit'&&v==='novo'){ONB.dias=Math.min(ONB.dias,3)}render()}
+ else if(a==='onbdone'){if(ONB.sit&&ONB.obj)finishOnb()}
+ else if(a==='redoonb'){if(pendingOnb){pendingOnb=false;S.perfil.onb=false;Object.assign(ONB,{sit:S.perfil.sit||'',obj:S.perfil.obj,dias:S.perfil.dias,meses:S.perfil.meses||3,anos:S.perfil.nivel==='ini'?'ini':S.perfil.nivel});onbForce=true;render()}else{pendingOnb=true;render()}}
  else if(a==='prok'){lastPRs=null;render()}
  else if(a==='delacct'){deleteAccount()}
  else if(a==='msgread'){adminAct({action:'msgread',id:b.dataset.id,read:b.dataset.r==='1'})}
@@ -1190,7 +1223,7 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='forgot'){acct.reset={step:1,email:($('#aemail')?.value||'').trim()};acct.msg='';render()}
  else if(a==='reset1'){doReset(1)}else if(a==='reset1again'){doReset(1)}else if(a==='reset2'){doReset(2)}
  else if(a==='resetcancel'){acct.reset=null;acct.msg='';render()}
- else if(a==='logout'){NA.signOut().catch(()=>{});acct.user=null;acct.admin=false;acct.msg='';authMode='login';clearLocal();try{history.replaceState(null,'',location.pathname)}catch(e){}window.scrollTo(0,0);render()}
+ else if(a==='logout'){(async()=>{if(syncT||acct.busy){clearTimeout(syncT);syncT=null;for(let i=0;i<20&&acct.busy;i++)await new Promise(r=>setTimeout(r,150));try{await syncAll()}catch(e){}}})().finally(()=>{NA.signOut().catch(()=>{});acct.user=null;acct.admin=false;acct.msg='';authMode='login';clearLocal();try{history.replaceState(null,'',location.pathname)}catch(e){}window.scrollTo(0,0);render()})}
  else if(a==='syncnow'){syncAll()}
  else if(a==='export'){const blob=new Blob([JSON.stringify({app:'ficha-treino',v:1,data:todayISO(),state:S,logs:LOGS},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=u;ln.download='ficha-treino-backup-'+todayISO()+'.json';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);importMsg='Backup baixado.';render()}
  else if(a==='t-15'){tEnd-=15000;tick()}else if(a==='t+15'){tEnd+=15000;tick()}else if(a==='t-stop'){$('#timer').hidden=true;clearInterval(tInt)}});

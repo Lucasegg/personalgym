@@ -3,6 +3,7 @@
 App web para orientar treinos de academia, instalável no celular e funcionando offline.
 
 - **Objetivos:** sair do sedentarismo, ganhar massa, definir, ganhar força e ganhar resistência.
+- **Questionário inicial** após o cadastro: situação (começando, ativo, parado e há quanto tempo), experiência, objetivo, dias e dados opcionais. Define a fase: adaptação inicial (iniciante), readaptação (parado) ou nenhuma (ativo).
 - **Volta após pausa:** fase de readaptação (2–4 semanas) com volume de ~50% subindo e esforço longe da falha.
 - **Ciclo:** blocos de 4 semanas com progressão e 1 semana de recuperação (deload).
 - **Divisão automática** pelos dias por semana (corpo inteiro, superiores/inferiores, empurrar/puxar/pernas).
