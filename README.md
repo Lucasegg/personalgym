@@ -21,6 +21,7 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Painel admin** (`#admin`): lista de usuários, promover/remover admin e abrir/fechar novos cadastros.
 - **Vídeos:** botão "Ver vídeo" abre a busca da execução no YouTube.
 - **Exercícios isométricos e de peso corporal:** prancha por tempo (com cronômetro no cartão) e carga extra opcional; calculadora de anilhas para barra olímpica; histórico das últimas cargas no cartão.
+- **Cardio antes e depois da musculação** no treino do dia: cardio longo/intenso antes reduz a carga sugerida nas pernas (interferência aguda), curto e leve conta como aquecimento; gasto estimado pelo Compendium of Physical Activities 2024; entra no resumo do dia e na meta semanal da OMS.
 - **Cardio:** check-in com modalidade, distância e intensidade; minutos semanais comparados à meta da OMS.
 - **Aquecimento calculado:** rampa de séries leves (≈50%, 70%, 85%) antes dos primeiros exercícios compostos.
 - **Editar treinos salvos** (data, duração, esforço, cargas, repetições); a versão mais recente sincroniza entre aparelhos.

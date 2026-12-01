@@ -142,6 +142,28 @@ async function page(b, opts = {}) {
       const v = await axeScan(p); ok(!v.length, 'tema escuro sem problemas graves de acessibilidade ' + v.join('; '));
       ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Cardio antes e depois da musculação');
+    { const p = await page(b); await user(p, { email: 'cardio@teste.com', id: 'id-cardio', name: 'Cardio' });
+      await p.addInitScript(() => { const st = JSON.parse(localStorage.getItem('ft-state')); if (!st.aval) { st.aval = [{ d: '2026-11-30', peso: 80 }]; st.perfil.tour = true; localStorage.setItem('ft-state', JSON.stringify(st)); } });
+      await p.goto(M); await p.waitForSelector('main', { state: 'visible', timeout: 8000 });
+      await p.click('[data-a=sess][data-i="1"]'); await p.waitForTimeout(300);
+      let c0 = (await p.$$('.ex[data-i]'))[0];
+      for (const inp of await c0.$$('input[data-k=kg]')) { await inp.fill('100'); await inp.dispatchEvent('input'); }
+      for (const inp of await c0.$$('input[data-k=r]')) { await inp.fill('10'); await inp.dispatchEvent('input'); }
+      const n = (await c0.$$('.chk')).length; for (let j = 0; j < n; j++) { const cc = (await p.$$('.ex[data-i]'))[0]; await (await cc.$$('.chk'))[j].click(); await p.waitForTimeout(80); }
+      await p.click('[data-a=finish]'); await p.waitForTimeout(400);
+      await p.goto(M + '#hoje'); await p.waitForTimeout(300); await p.click('[data-a=sess][data-i="1"]'); await p.waitForTimeout(300);
+      const before = await (await p.$$('.ex[data-i]'))[0].$eval('input[data-k=kg]', e => e.value);
+      await p.selectOption('select[data-cf=cpre][data-ck=mod]', 'Bike'); await p.fill('input[data-cf=cpre][data-ck=min]', '20'); await p.dispatchEvent('input[data-cf=cpre][data-ck=min]', 'change'); await p.selectOption('select[data-cf=cpre][data-ck=int]', 'intensa'); await p.waitForTimeout(300);
+      const after = await (await p.$$('.ex[data-i]'))[0].$eval('input[data-k=kg]', e => e.value);
+      ok(+after < +before && (await p.textContent('.cardio-cpre')).includes('240 kcal'), `cardio intenso antes reduz a carga sugerida nas pernas (${before} → ${after} kg) e estima 240 kcal`);
+      await p.selectOption('select[data-cf=cpre][data-ck=int]', 'leve'); await p.fill('input[data-cf=cpre][data-ck=min]', '8'); await p.dispatchEvent('input[data-cf=cpre][data-ck=min]', 'change'); await p.waitForTimeout(300);
+      ok((await p.textContent('.cardio-cpre .cfx')).includes('aquecimento'), '8 min leves antes contam como aquecimento');
+      await p.fill('input[data-cf=cpos][data-ck=min]', '25'); await p.dispatchEvent('input[data-cf=cpos][data-ck=min]', 'change'); await p.waitForTimeout(300);
+      await (await p.$$('.ex[data-i]'))[0].$eval('.chk', e => e.click()); await p.waitForTimeout(200); await p.click('[data-a=finish]'); await p.waitForTimeout(500);
+      ok((await p.textContent('main .banner')).includes('Resumo do dia') && (await p.$$eval('.kpi', e => e.map(x => x.textContent).find(t => t.includes('cardio')))).startsWith('33'), 'resumo do dia e meta semanal somam cardio antes e depois');
+      ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
     { const p = await page(b);
       await p.goto(M); await p.waitForTimeout(500);
