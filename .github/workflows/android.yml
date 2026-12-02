@@ -18,9 +18,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - name: SDK do Android 36
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: SDK do Android 36 (já instalado no servidor do GitHub)
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "usando $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0"
       - name: Chave de upload (segredo do GitHub)
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
