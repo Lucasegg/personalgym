@@ -1,0 +1,51 @@
+plugins { id 'com.android.application' }
+
+// Endereço do site e identificação do app (o applicationId não pode mudar depois de publicado).
+def host = 'personalgym-app.vercel.app'
+def launchUrl = "https://${host}/?app=android#hoje"
+
+android {
+    namespace 'io.github.lucasegg.personalgym'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.lucasegg.personalgym'
+        minSdk 23
+        targetSdk 36
+        // O GitHub Actions passa o número da execução, que sempre cresce (exigência do Play).
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '0')
+        manifestPlaceholders = [hostName: host]
+        resValue 'string', 'appName', 'PersonalGym'
+        resValue 'string', 'launchUrl', launchUrl
+        resValue 'string', 'providerAuthority', 'io.github.lucasegg.personalgym.fileprovider'
+        resValue 'string', 'assetStatements', "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]"
+    }
+
+    signingConfigs {
+        release {
+            // Chave de upload vem dos segredos do GitHub; sem ela o pacote sai sem assinatura (só para conferir o build).
+            if (System.getenv('KEYSTORE_PATH')) {
+                storeFile file(System.getenv('KEYSTORE_PATH'))
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS') ?: 'upload'
+                keyPassword System.getenv('KEY_PASSWORD') ?: System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('KEYSTORE_PATH')) signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { resValues true }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

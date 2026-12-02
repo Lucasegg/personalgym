@@ -208,6 +208,14 @@ async function page(b, opts = {}) {
       ok((await q.textContent('main')).includes('Sua mensalidade vence em 3 dias'), 'faltando 3 dias o app avisa e oferece renovar');
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('App Android (Google Play): sem preço nem pagamento');
+    { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
+      ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
+      const q = await page(b); await q.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagante3@teste.com', id: 'id-pag3', name: 'P3' })); });
+      await q.goto(M + '?app=android'); await q.waitForSelector('[data-a=paycheck]', { timeout: 8000 });
+      ok(!(await q.$('[data-a=paygo]')) && !(await q.textContent('#landing')).includes('R$') && !(await q.textContent('#landing')).includes('Mercado Pago'), 'conta sem acesso no app não vê botão nem link de pagamento');
+      ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
+
     console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
     { const p = await page(b);
       await p.goto(M); await p.waitForTimeout(500);

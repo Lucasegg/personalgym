@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.lucasegg.personalgym",
+    "sha256_cert_fingerprints": [
+      "62:8F:48:29:C5:F9:B1:03:47:E2:B7:E7:F5:8F:D7:08:50:5E:35:81:FC:E4:77:57:FD:D2:90:71:D2:09:22:62"
+    ]
+  }
+}]
