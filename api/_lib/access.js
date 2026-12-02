@@ -5,7 +5,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sql, isAdmin, getSetting } from './auth.js';
 
 const MP = 'https://api.mercadopago.com';
-export const DEFAULT_PRICE = 1500; // R$ 15,00
+export const DEFAULT_PRICE = 1500; // R$ 15,00 por mês
+export const DAYS = 30;            // cada pagamento libera 30 dias (mensalidade)
+export const RENEW_DAYS = 7;       // dá para renovar a partir de 7 dias antes de vencer
 
 /** O Mercado Pago está configurado neste ambiente? */
 export const mpReady = () => !!process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -16,15 +18,21 @@ export async function paywallOn() { return (await getSetting('paywall', false)) 
 /** Preço atual em centavos. */
 export async function priceCents() { const p = Number(await getSetting('price_cents', DEFAULT_PRICE)); return Number.isInteger(p) && p >= 100 ? p : DEFAULT_PRICE; }
 
-/** Situação de acesso do usuário: { paywall, has, kind, price, mp }. Admin sempre tem acesso. */
+/** Situação de acesso do usuário: { paywall, has, kind, price, mp, expires, days, canRenew }.
+ *  Mensalidade: acesso "pago" vale até expires; cortesia e conta antiga não vencem; admin sempre entra. */
 export async function accessOf(uid) {
   const [on, price] = await Promise.all([paywallOn(), priceCents()]);
-  const out = { paywall: on, price, mp: mpReady(), has: true, kind: null };
+  const out = { paywall: on, price, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
   if (!uid) return { ...out, has: false };
-  const [a] = await sql`SELECT kind FROM ft_access WHERE user_id = ${uid}`;
-  if (a) out.kind = a.kind;
-  if (!on || a) return out;
-  if (await isAdmin(uid)) { out.kind = 'admin'; return out; }
+  const [a] = await sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`;
+  if (a) {
+    out.kind = a.kind;
+    if (a.expires_at) { out.expires = new Date(a.expires_at).toISOString(); out.days = Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5); }
+  }
+  const valid = !!a && (!a.expires_at || new Date(a.expires_at) > new Date());
+  out.canRenew = on && (!valid || (a.kind === 'pago' && out.days <= RENEW_DAYS));
+  if (!on || valid) return out;
+  if (await isAdmin(uid)) { out.kind = 'admin'; out.canRenew = false; return out; }
   return { ...out, has: false };
 }
 
@@ -43,14 +51,14 @@ const mpDate = d => new Date(d).toISOString().replace('Z', '+00:00');
 export async function createCheckout(uid, email, origin) {
   const price = await priceCents();
   let [o] = await sql`SELECT id FROM ft_orders WHERE user_id = ${uid} AND status = 'aberto' AND price_cents = ${price} AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 1`;
-  if (!o) [o] = await sql`INSERT INTO ft_orders (user_id, price_cents) VALUES (${uid}, ${price}) RETURNING id`;
+  if (!o) [o] = await sql`INSERT INTO ft_orders (user_id, price_cents, days) VALUES (${uid}, ${price}, ${DAYS}) RETURNING id`;
   const back = `${origin}/?pedido=${o.id}`;
   const exp = new Date(Date.now() + 2 * 3600e3);
   const pref = await mp('/checkout/preferences', {
     method: 'POST',
     headers: { 'x-idempotency-key': `pref-${o.id}-${Math.floor(Date.now() / 600e3)}` },
     body: JSON.stringify({
-      items: [{ id: 'acesso', title: 'PersonalGym · acesso ao app', description: 'Acesso à sua ficha de treino personalizada', quantity: 1, currency_id: 'BRL', unit_price: price / 100 }],
+      items: [{ id: 'mensalidade', title: 'PersonalGym · mensalidade (30 dias)', description: 'Acesso de 30 dias à sua ficha de treino personalizada', quantity: 1, currency_id: 'BRL', unit_price: price / 100 }],
       external_reference: o.id,
       payer: email ? { email } : undefined,
       back_urls: { success: back, pending: back, failure: back },
@@ -75,13 +83,22 @@ export async function applyPayment(pg) {
   if (!o) return null;
   if (pg.status === 'approved') {
     if (pg.currency_id !== 'BRL' || Math.round(Number(pg.transaction_amount) * 100) !== o.price_cents) return o.status;
-    await sql`UPDATE ft_orders SET status = 'pago', mp_payment_id = ${String(pg.id)}, method = ${pg.payment_type_id || null}, paid_at = coalesce(paid_at, now()) WHERE id = ${o.id} AND status <> 'estornado'`;
-    await sql`INSERT INTO ft_access (user_id, kind, order_id) VALUES (${o.user_id}, 'pago', ${o.id}) ON CONFLICT (user_id) DO NOTHING`;
+    // Só a primeira confirmação de cada pedido soma dias (avisos repetidos não estendem de novo).
+    const done = await sql`UPDATE ft_orders SET status = 'pago', mp_payment_id = ${String(pg.id)}, method = ${pg.payment_type_id || null}, paid_at = now() WHERE id = ${o.id} AND status = 'aberto' RETURNING days`;
+    if (done.length) {
+      const d = done[0].days || DAYS;
+      // Renovação antes de vencer soma a partir do vencimento; depois de vencido, a partir de hoje.
+      await sql`INSERT INTO ft_access (user_id, kind, order_id, expires_at) VALUES (${o.user_id}, 'pago', ${o.id}, now() + make_interval(days => ${d}))
+        ON CONFLICT (user_id) DO UPDATE SET kind = 'pago', order_id = EXCLUDED.order_id, granted_at = now(),
+          expires_at = greatest(coalesce(ft_access.expires_at, now()), now()) + make_interval(days => ${d})
+        WHERE ft_access.kind NOT IN ('cortesia', 'antigo') OR ft_access.expires_at IS NOT NULL`;
+    }
     return 'pago';
   }
   if (pg.status === 'refunded' || pg.status === 'charged_back') {
-    await sql`UPDATE ft_orders SET status = 'estornado' WHERE id = ${o.id}`;
-    await sql`DELETE FROM ft_access WHERE user_id = ${o.user_id} AND kind = 'pago' AND order_id = ${o.id}`;
+    // Estorno ou contestação: tira os dias que aquele pagamento deu.
+    const undone = await sql`UPDATE ft_orders SET status = 'estornado' WHERE id = ${o.id} AND status = 'pago' RETURNING days`;
+    if (undone.length) await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${undone[0].days || DAYS}) WHERE user_id = ${o.user_id} AND kind = 'pago' AND expires_at IS NOT NULL`;
     return 'estornado';
   }
   return o.status;

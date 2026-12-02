@@ -2,10 +2,10 @@
 import { userId, sql, json, safe } from './_lib/auth.js';
 import { accessOf, createCheckout, checkOrders, mpReady } from './_lib/access.js';
 
-/** GET: { paywall, has, kind, price, mp } do usuário logado. */
+/** GET: situação do usuário logado. Sem login: só { paywall, price, period } para a tela inicial. */
 async function getHandler(req) {
   const uid = await userId(req);
-  if (!uid) return json({ error: 'unauthorized' }, 401);
+  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, period: a.period }); }
   return json(await accessOf(uid));
 }
 
@@ -16,7 +16,7 @@ async function postHandler(req) {
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   if (b.action === 'checkout') {
     const a = await accessOf(uid);
-    if (a.has) return json({ error: 'already' }, 409);
+    if (!a.canRenew) return json({ error: 'already' }, 409);
     if (!mpReady()) return json({ error: 'mp_off' }, 503);
     const [u] = await sql`SELECT email FROM neon_auth."user" WHERE id::text = ${uid}`;
     try { return json({ url: await createCheckout(uid, u && u.email, new URL(req.url).origin) }); }

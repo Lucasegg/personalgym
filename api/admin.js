@@ -16,7 +16,7 @@ async function getHandler(req) {
       (SELECT count(*) FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted)::int AS logs,
       (SELECT max(l.body->>'date') FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted) AS last,
       (SELECT max(s."updatedAt") FROM neon_auth.session s WHERE s."userId" = u.id) AS seen,
-      a.kind AS access, a.granted_at AS access_at, a.note AS access_note
+      a.kind AS access, a.granted_at AS access_at, a.note AS access_note, a.expires_at AS access_until
     FROM neon_auth."user" u LEFT JOIN ft_access a ON a.user_id = u.id::text ORDER BY u."createdAt"`;
   const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
@@ -63,7 +63,7 @@ async function postHandler(req) {
     if (b.action === 'grant') {
       const note = typeof b.note === 'string' ? b.note.slice(0, 120) : null;
       await sql`INSERT INTO ft_access (user_id, kind, granted_by, note) VALUES (${b.id}, 'cortesia', ${g.uid}, ${note})
-        ON CONFLICT (user_id) DO UPDATE SET kind = 'cortesia', granted_by = EXCLUDED.granted_by, note = EXCLUDED.note, granted_at = now()`;
+        ON CONFLICT (user_id) DO UPDATE SET kind = 'cortesia', granted_by = EXCLUDED.granted_by, note = EXCLUDED.note, granted_at = now(), expires_at = NULL`;
     } else await sql`DELETE FROM ft_access WHERE user_id = ${b.id}`;
     return json({ ok: true });
   }
