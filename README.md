@@ -24,6 +24,7 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 - **Cardio antes e depois da musculação** no treino do dia: cardio longo/intenso antes reduz a carga sugerida nas pernas (interferência aguda), curto e leve conta como aquecimento; gasto estimado pelo Compendium of Physical Activities 2024; entra no resumo do dia e na meta semanal da OMS.
 - **Cardio:** check-in com modalidade, distância e intensidade; minutos semanais comparados à meta da OMS.
 - **Aquecimento calculado:** rampa de séries leves (≈50%, 70%, 85%) antes dos primeiros exercícios compostos.
+- **Remover e adicionar exercícios:** ao tirar um exercício, as séries passam para os que trabalham o mesmo músculo (piso da faixa do objetivo; aviso abaixo de ~4 séries/semana, Iversen 2021); sugestões de inclusão pelos músculos abaixo da faixa, compostos antes dos isolados (Simão 2012); "treino enxuto" com no máximo 4–6 exercícios; tempo estimado de cada treino.
 - **Editar treinos salvos** (data, duração, esforço, cargas, repetições); a versão mais recente sincroniza entre aparelhos.
 - **Resumo da semana** no Progresso e lembrete da semana passada na segunda e na terça.
 - **Ficha para imprimir ou salvar em PDF** (Plano), com colunas para anotar a carga de cada semana.

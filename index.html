@@ -308,6 +308,8 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .hist{list-style:none;padding:0;margin:0}
 .hist li{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .lib{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.lnk{background:none;border:0;padding:0 2px;color:var(--mute);text-decoration:underline;font:inherit;font-size:12px;cursor:pointer}.lnk:hover{color:var(--ink)}
+.addbox{margin:4px 0 14px}.addbox.panel{padding:14px}
 .tag{font-size:12px;border-radius:99px;padding:1px 8px;background:var(--card);border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .lib ul{margin:8px 0 0;padding:0;list-style:none}
 .lib li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}
@@ -458,7 +460,51 @@ const parseSlot=s=>{const [p,v]=s.split(':');return {p,v:+v||0}};
 function split(){const P=S.perfil;const g=P.obj;let defs;
  if(g==='sed'){const base=[['Corpo inteiro A','SA'],['Corpo inteiro B','SB'],['Corpo inteiro C','SC']];defs=[];for(let i=0;i<Math.min(P.dias,4);i++)defs.push(base[i%3]);}
  else defs=SPL[P.dias]||SPL[4];
- return defs.map((d,i)=>({i,letra:L[i],nome:d[0],slots:T[d[1]].map((x,j)=>({...parseSlot(x),k:i+'|'+j}))}));}
+ const md=modsCfg(),orig=defs.map((d,i)=>T[d[1]].map((x,j)=>({...parseSlot(x),k:i+'|'+j})));
+ const out=defs.map((d,i)=>{const m=md[i]||{},rm=m.rm||[];const slots=orig[i].filter(sl=>!rm.includes(sl.k)).map(sl=>({...sl}));
+  (m.add||[]).forEach(a=>{if(!EX[a.p])return;const sl={p:a.p,v:a.v||0,k:a.k,added:true};if(EX[a.p].c){let at=0;slots.forEach((x,ix)=>{if(EX[x.p].c)at=ix+1});slots.splice(at,0,sl)}else slots.push(sl)});
+  return {i,letra:L[i],nome:d[0],slots,mod:!!(rm.length||(m.add||[]).length),nOrig:orig[i].length}});
+ out.warn=[];if(out.some(x=>x.mod))compensate(orig,out);return out}
+// Séries-base por exercício (antes das fases do ciclo), usadas para comparar volume semanal.
+function baseSets(sl){const g=G[S.perfil.obj],c=EX[sl.p].c,ov=S.perfil.nivel==='ava'&&S.custom&&sl.k?S.custom[sl.k]:null;return (ov&&+ov.sets)||(c?g.cSets:g.iSets)}
+function volOf(sessions){const v={};Object.keys(M).forEach(k=>v[k]=0);sessions.forEach(ss=>ss.forEach(sl=>{const n=baseSets(sl)+(sl.bonus||0);Object.entries(EX[sl.p].m).forEach(([m,f])=>v[m]+=n*f)}));return v}
+// Ao remover, mantém cada músculo pelo menos no piso da faixa do objetivo (ou no volume que já tinha, se menor),
+// somando séries nos exercícios que restam para aquele músculo (até 2 por exercício e 5 no total). Iversen 2021; Schoenfeld 2017.
+function compensate(orig,out){const g=G[S.perfil.obj],before=volOf(orig),cur=out.map(x=>x.slots),now=volOf(cur);
+ if(S.perfil.comp===false){Object.keys(M).forEach(m=>{if(now[m]<Math.min(before[m],4)-.01)out.warn.push({m,v:now[m],b:before[m]})});return}
+ Object.keys(M).forEach(m=>{const target=Math.min(before[m],g.vol[0]);let guard=0;
+  while(now[m]<target-.01&&guard++<20){let best=null;cur.forEach(ss=>ss.forEach(sl=>{const f=EX[sl.p].m[m]||0;if(f<.5)return;const b=sl.bonus||0;if(b>=2||baseSets(sl)+b>=5)return;const sc=f*10-b*3+(EX[sl.p].c?1:0);if(!best||sc>best.sc)best={sl,sc}}));
+   if(!best)break;best.sl.bonus=(best.sl.bonus||0)+1;Object.entries(EX[best.sl.p].m).forEach(([mm,f])=>now[mm]+=f)}
+  if(now[m]<Math.min(before[m],4)-.01)out.warn.push({m,v:now[m],b:before[m]})})}
+// Personalização do treino (por objetivo/dias): remover, adicionar e séries de compensação.
+// Personalização é guardada por objetivo e dias por semana.
+const modsKey=()=>(S.perfil.obj==='sed'?'sed':'std')+'|'+S.perfil.dias;
+function modsCfg(){S.mods=S.mods||{};return S.mods[modsKey()]||{}}
+function modsFor(sid){S.mods=S.mods||{};const k=modsKey();S.mods[k]=S.mods[k]||{};S.mods[k][sid]=S.mods[k][sid]||{rm:[],add:[],bonus:{}};const m=S.mods[k][sid];m.rm=m.rm||[];m.add=m.add||[];m.bonus=m.bonus||{};return m}
+// Tempo estimado da sessão: aquecimento + séries (execução ~40 s) + descansos + ~1 min de troca por exercício.
+function sessMin(ss,w){let t=8*60;ss.slots.forEach((sl,i)=>{const pr=prescribe(sl,i,w);t+=pr.sets*((EX[sl.p].c?45:35)+pr.rest[0])-pr.rest[0]+60+pr.rest[0]});return Math.round(t/60/5)*5}
+function slotLabel(sid,sl){return vname(vid(sl.p,variant(sid,0,sl)))}
+// Simula a remoção e descreve o efeito no volume semanal por músculo.
+function rmImpact(sid,k){const m=modsFor(sid),had=m.rm.includes(k),ad=m.add.findIndex(a=>a.k===k),bk=ad>=0?m.add[ad]:null;
+ const s0=split(),b0=volFromSplit(s0),m0=bonusMap(s0);if(bk)m.add.splice(ad,1);else if(!had)m.rm.push(k);const sp=split(),b1=volFromSplit(sp);if(bk)m.add.splice(ad,0,bk);else if(!had)m.rm.splice(m.rm.indexOf(k),1);
+ const comp=[];sp.forEach(x=>x.slots.forEach(sl=>{const d=(sl.bonus||0)-(m0[sl.k]||0);if(d>0)comp.push(`+${d} ${d>1?'séries':'série'} em ${slotLabel(x.i,sl)} (treino ${x.letra})`)}));
+ const drop=Object.keys(M).filter(q=>b1[q]<b0[q]-.01).map(q=>`${M[q]} ${fmt1(b0[q])}→${fmt1(b1[q])}`);
+ return {drop,comp,warn:sp.warn.map(x=>M[x.m]+(x.v<.5?' fica sem exercício direto':` fica com ${fmt1(x.v)} séries/semana`))}}
+const bonusMap=sp=>{const o={};sp.forEach(x=>x.slots.forEach(sl=>{if(sl.bonus)o[sl.k]=sl.bonus}));return o};
+const fmt1=x=>String(Math.round(x*10)/10).replace('.',',');
+function volFromSplit(sp){sp=sp||split();return volOf(sp.map(x=>x.slots))}
+// Sugestões para adicionar: músculos abaixo da faixa do objetivo primeiro; composto antes de isolado.
+function addOptions(sid){const g=G[S.perfil.obj],v=volFromSplit(),here=split()[sid].slots.map(x=>x.p);
+ return Object.keys(EX).map(p=>{const ex=EX[p],main=Object.keys(ex.m).filter(q=>ex.m[q]>=1),low=main.filter(q=>v[q]<g.vol[0]),high=main.filter(q=>v[q]+baseSets({p})>g.vol[1]);
+  return {p,ex,main,low,high,dup:here.includes(p),sc:(low.length?10:0)-(high.length?6:0)-(here.includes(p)?3:0)+(ex.c?1:0)}}).sort((a,b)=>b.sc-a.sc)}
+// Treino enxuto: tira primeiro os exercícios mais redundantes (músculo já trabalhado por outros), mantendo os compostos.
+function leanPlan(max){const g=G[S.perfil.obj];S.mods=S.mods||{};delete S.mods[modsKey()];
+ split().forEach(x=>{const m=modsFor(x.i);let ss=x.slots.slice();
+  while(ss.length>max){const cov={};split().forEach(y=>(y.i===x.i?ss:y.slots).forEach(sl=>Object.entries(EX[sl.p].m).forEach(([q,f])=>cov[q]=(cov[q]||0)+f)));
+   const cand=ss.filter(sl=>!EX[sl.p].c);if(!cand.length)break;
+   let best=null;cand.forEach(sl=>{let r=0;Object.entries(EX[sl.p].m).forEach(([q,f])=>r+=f*((cov[q]||0)-f));if(sl.p==='core')r+=1.5;if(!best||r>best.r)best={sl,r}});
+   m.rm.push(best.sl.k);ss=ss.filter(sl=>sl!==best.sl)}});
+ S.perfil.maxEx=max}
 const RFROM=m=>m<1?0:Math.min(4,Math.max(2,Math.round(m)));
 const readaptWeeks=()=>ficha().R;
 // Cada ficha tem seu próprio ciclo: readaptação (só se necessário) → bloco de 4 semanas → deload → nova ficha.
@@ -473,7 +519,7 @@ const ENFN={carga:'ênfase em carga',volume:'ênfase em volume'};
 function prescribe(slot,idx,w){const f=ficha(),obj=S.perfil.obj,g=G[obj],wi=weekInfo(w),ex=EX[slot.p],c=ex.c;
  const ov=S.perfil.nivel==='ava'&&S.custom&&slot.k?S.custom[slot.k]:null;
  if(slot.k&&slot.tv==null){const [si,sj]=slot.k.split('|');slot={...slot,tv:isTempo(slot.p,S.swaps[slot.k]??slot.v)}}
- let base=c?g.cSets:g.iSets;if(obj==='sed'&&f.n>1&&!c)base=2;if(ov&&ov.sets)base=ov.sets;
+ let base=c?g.cSets:g.iSets;if(obj==='sed'&&f.n>1&&!c)base=2;if(ov&&ov.sets)base=ov.sets;base+=Math.min(3,slot.bonus||0);
  const extra=wi.tipo==='b'?Math.min(2,(idx<2?wi.extra+(f.vol||0):0)+((f.prio||[]).includes(slot.p)?1:0)):0;
  const sets=Math.max(1,Math.round(base*wi.frac))+extra;
  let reps=c?g.cRep:g.iRep;const e=wi.tipo!=='r'&&f.enf&&ENF[obj]?ENF[obj][f.enf]:null;if(e)reps=c?e[0]:e[1];
@@ -485,7 +531,7 @@ function prescribe(slot,idx,w){const f=ficha(),obj=S.perfil.obj,g=G[obj],wi=week
  const rest=c?g.restC:g.restI;return {sets,reps,rir,rest};}
 function weekSets(w){return split().reduce((a,s)=>a+s.slots.reduce((b,sl,i)=>b+prescribe(sl,i,w).sets,0),0)}
 function muscleVol(w){const v={};Object.keys(M).forEach(k=>v[k]=0);split().forEach(s=>s.slots.forEach((sl,i)=>{const n=prescribe(sl,i,w).sets;Object.entries(EX[sl.p].m).forEach(([m,f])=>v[m]+=n*f)}));return v}
-const variant=(sid,i,slot)=>{const k=sid+'|'+i;return S.swaps[k]??slot.v};
+const variant=(sid,i,slot)=>{const k=slot&&slot.k?slot.k:sid+'|'+i;return S.swaps[k]??slot.v};
 const vid=(p,v)=>p+':'+v;
 const vname=id=>{const [p,v]=id.split(':');return EX[p]?.v[+v]?.[0]||id};
 
@@ -736,7 +782,7 @@ function genFicha(){const f=ficha(),A=analyze(),P=S.perfil,obj=P.obj,notes=[],nm
  if(obj==='sed'&&!R)notes.push(f.n>=2?'O esforço sobe um pouco (RIR 2): seu corpo já se adaptou.':'Os exercícios auxiliares passam para 2 séries: o hábito está criado, hora de evoluir.');
  const prio=A.stag.slice(0,3);if(prio.length)notes.push(`Estagnou: ${prio.map(nm).join(', ')}. Troca de variação e +1 série nesses movimentos.`);
  const keep=A.prog.filter(p=>!prio.includes(p));if(keep.length)notes.push(`Evoluindo bem: ${keep.map(nm).join(', ')}. Mantivemos o mesmo exercício para você continuar progredindo.`);
- split().forEach(x=>x.slots.forEach((sl,i)=>{if(keep.includes(sl.p))return;const k=x.i+'|'+i,vs=EX[sl.p].v,cur=S.swaps[k]??sl.v;let nx=(cur+1)%vs.length;if(EX[sl.p].c&&vs[nx][1]==='corpo'&&vs.length>2)nx=(nx+1)%vs.length;S.swaps[k]=nx}));
+ split().forEach(x=>x.slots.forEach((sl,i)=>{if(keep.includes(sl.p))return;const k=sl.k||x.i+'|'+i,vs=EX[sl.p].v,cur=S.swaps[k]??sl.v;let nx=(cur+1)%vs.length;if(EX[sl.p].c&&vs[nx][1]==='corpo'&&vs.length>2)nx=(nx+1)%vs.length;S.swaps[k]=nx}));
  notes.push(A.n?`Os demais exercícios trocaram de variação (mesmo movimento, estímulo novo).`:'Ainda não havia registros nesta ficha: trocamos as variações e mantivemos o resto. Registre os treinos para as próximas fichas se ajustarem a você.');
  S.fichas.push({n:f.n+1,d:mondayISO(),R,enf,vol,prio,notes,obj,dias:P.dias,seen:false});
  delete S.fichaSnooze;if(draft&&!draft.ex.some(e=>e.sets.some(y=>y.done))){draft=null;saveDraft()}saveState()}
@@ -767,12 +813,13 @@ function fichaHTML(big){const f=ficha(),cw=changeWeek(),w=curWeek(),done=Math.mi
  ${big?`<div class="row" style="margin-top:10px"><button class="btn sm ${changeDue()?'pri':''}" data-a="genficha" ${canChange()?'':'disabled'}>${pendingGen?'Confirmar: montar ficha '+(f.n+1):canChange()?'Mudar treino agora':'Mudar treino (bloqueado)'}</button></div>${canChange()?(isAva()&&curWeek()<cw?'<p class="small muted" style="margin:6px 0 0">Perfil avançado: você pode mudar a ficha quando quiser e editar séries e repetições de cada exercício na lista ao lado.</p>':''):`<p class="small muted" style="margin:6px 0 0">Libera ao concluir o bloco indicado, na semana de ${fmtD(weekDate(cw))} (faltam ${cw-w} ${cw-w===1?'semana':'semanas'}). Trocar antes atrapalha a progressão. Perfis avançados podem mudar a qualquer momento.</p>`}${(f.notes||[]).length?`<h3 style="margin-top:16px;font-size:18px">Por que esta ficha</h3><ul class="small" style="padding-left:18px;margin:6px 0 0">${f.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${S.fichas.length>1?`<p class="small muted" style="margin:10px 0 0">Fichas anteriores: ${S.fichas.slice(0,-1).map(x=>'nº '+x.n+' ('+fmtD(x.d)+')').join(', ')}</p>`:''}`:''}`}
 
 let selSid=null;
+function rebuildDraft(sid){const old=draft&&draft.sid===sid?draft:null;makeDraft(sid);if(old){const bk={};(old.ex||[]).forEach(e=>{if(e.k)bk[e.k]=e});draft.ex.forEach((e,i)=>{const o=bk[e.k];if(o&&o.sets.some(x=>x.done)){draft.ex[i]=o}});['start','ready','rpe','nota','cpre','cpos'].forEach(f=>{if(old[f]!=null)draft[f]=old[f]})}saveDraft()}
 function makeDraft(sid){const sp=split()[sid],w=curWeek();
- draft={sid,nome:sp.nome,letra:sp.letra,start:null,ready:{sono:3,energia:3,dor:2},rpe:7,nota:'',ex:sp.slots.map((sl,i)=>{const v=variant(sid,i,sl),pr=prescribe(sl,i,w),sg=suggest(sl.p,v,pr.reps,w);return {p:sl.p,v,sets:Array.from({length:pr.sets},()=>({kg:sg.kg,r:'',done:false}))}})};saveDraft();}
+ draft={sid,nome:sp.nome,letra:sp.letra,start:null,ready:{sono:3,energia:3,dor:2},rpe:7,nota:'',keys:sp.slots.map(x=>x.k).join(','),ex:sp.slots.map((sl,i)=>{const v=variant(sid,i,sl),pr=prescribe(sl,i,w),sg=suggest(sl.p,v,pr.reps,w);return {p:sl.p,v,k:sl.k,sets:Array.from({length:pr.sets},()=>({kg:sg.kg,r:'',done:false}))}})};saveDraft();}
 
 function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
  if(selSid==null)selSid=draft&&draft.sid<sp.length?draft.sid:nextSession();
- if(!draft||draft.sid!==selSid||draft.ex.length!==sp[selSid].slots.length)makeDraft(selSid);
+ if(!draft||draft.sid!==selSid||draft.keys!==sp[selSid].slots.map(x=>x.k).join(','))rebuildDraft(selSid);
  const s=sp[selSid],busy=draft.ex.some(e=>e.sets.some(x=>x.done)),rd=draft.ready,score=(rd.sono+rd.energia+(6-rd.dor))/3;
  const nx=nextSession();
  const ready=score<=2.4?`<div class="banner"><b>Dia de pegar leve.</b> Sono, energia ou dor não estão bons: tire 1 série de cada exercício composto e mantenha pelo menos 3 repetições sobrando. Treinar um pouco ainda é melhor que faltar.</div>`:'';
@@ -790,6 +837,7 @@ function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
   ${cardioCard('cpre')}
   <article class="ex"><h3>Aquecimento · 8–10 min</h3><p class="small" style="margin:6px 0 0">5 min de bike ou esteira leve, mobilidade do que vai treinar hoje e 1–2 séries leves (≈50% e 75% da carga) do primeiro exercício. Essas séries não contam.</p></article>
   ${draft.ex.map((e,i)=>exCard(e,i,s,w)).join('')}
+  ${addPanel(s)}
   ${cardioCard('cpos')}<p class="small muted" style="margin:-4px 0 14px">Meta semanal de cardio para o seu objetivo: ${esc(g.cardio)}</p>
  </div>
  <div class="h-top"><div class="panel">${checkinHTML(sp)}</div><div class="panel fp">${fichaHTML(false)}</div><div class="panel">
@@ -823,6 +871,16 @@ function plateTxt(kg){kg=+String(kg).replace(',','.');if(!kg)return '';if(kg<20)
 function histTxt(id,tempo){const hs=LOGS.filter(l=>l.ex.some(e=>e.v===id&&e.sets.length)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
  if(!hs.length)return '';return `<details class="cue"><summary>Histórico (últimas ${hs.length})</summary><ul class="small" style="padding-left:18px;margin:6px 0 0">${hs.map(l=>{const e=l.ex.find(x=>x.v===id);return `<li>${fmtD(l.date)}${l.gym?' · '+esc(l.gym):''}: ${e.sets.map(x=>tempo?`${x.r} s${+x.kg?' +'+String(x.kg).replace('.',',')+' kg':''}`:`${+x.kg?String(x.kg).replace('.',',')+' kg':'corpo'} × ${x.r}`).join(', ')}</li>`}).join('')}</ul></details>`}
 let HOLD=null,holdInt=null;
+let pendingRm=null,addOpen=null,modMsg='';
+function rmPreview(sid,k){const im=rmImpact(sid,k);return `<div class="banner" style="margin:8px 0 0"><b>Ao remover:</b> ${im.drop.length?esc(im.drop.join(' · '))+' séries/semana.':'o volume semanal não muda.'} ${im.comp.length?`<br>Para manter cada músculo na faixa do seu objetivo, o app soma: ${esc(im.comp.join('; '))}.`:''}${im.warn.length?`<br><b>Atenção:</b> ${esc(im.warn.join('; '))}. Abaixo de ~4 séries por semana o ganho fica pequeno.`:''}<div class="row" style="margin-top:8px"><button class="btn sm" data-a="rmcancel">Manter exercício</button></div></div>`}
+function addPanel(s){const n=s.slots.length,o=addOpen===s.i,mn=sessMin(s,curWeek());
+ const head=`<div class="row" style="justify-content:space-between;align-items:center"><p class="small muted" style="margin:0">${n} exercícios · cerca de ${mn} min${s.mod?' · personalizado':''}</p><div class="row">${s.mod?`<button class="btn sm" data-a="modreset" data-sid="${s.i}">Restaurar original</button>`:''}<button class="btn sm" data-a="addopen" data-sid="${s.i}" aria-expanded="${o}">+ Adicionar exercício</button></div></div>`;
+ if(!o)return `<div class="addbox">${head}${modMsg?`<p class="small" style="margin:6px 0 0">${esc(modMsg)}</p>`:''}</div>`;
+ const ops=addOptions(s.i),g=G[S.perfil.obj];
+ return `<div class="addbox panel">${head}
+ <label class="f" style="margin-top:10px">Exercício para incluir no treino ${s.letra}<select id="addp">${ops.map(x=>`<option value="${x.p}">${esc(x.ex.n)} (${x.main.map(q=>M[q]).join(', ')})${x.low.length?' · sugerido: abaixo da faixa':x.high.length?' · volume já alto':x.dup?' · já está neste treino':''}</option>`).join('')}</select></label>
+ <div class="row" style="margin-top:8px"><button class="btn sm pri ${g.dk?'dark':''}" data-a="addex" data-sid="${s.i}">Adicionar</button><button class="btn sm" data-a="addclose">Cancelar</button></div>
+ <p class="small muted" style="margin:8px 0 0">Compostos entram depois dos outros compostos e antes dos isolados (multiarticulares primeiro rendem mais repetições: Simão 2012). ${n>=8?'<b>Este treino já está longo:</b> acima de ~8 exercícios a qualidade das últimas séries cai; prefira colocar no treino de outro dia. ':''}Sugeridos são músculos abaixo de ${g.vol[0]} séries/semana para ${esc(g.n.toLowerCase())}.</p></div>`}
 function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:isTempo(e.p,e.v)},pr=prescribe(sl,i,w),sg=(()=>{const x=suggest(e.p,e.v,pr.reps,w),la=legAdjust(e.p);if(la){if(x.kg){const eq=ex.v[e.v][1],k0=+String(x.kg).replace(',','.'),r=eq==='halter'?Math.round(k0*la.pct/2)*2:Math.round(k0*la.pct/2.5)*2.5;x.kg=r||x.kg}x.txt+=` <b>Ajuste do dia (cardio antes):</b> ${x.kg?`use cerca de ${String(x.kg).replace('.',',')} kg (−${Math.round((1-la.pct)*100)}%) e `:''}deixe 1 repetição a mais sobrando.`}return x})(),done=e.sets.length&&e.sets.every(x=>x.done),tempo=isTempo(e.p,e.v),corpo=isCorpo(e.p,e.v),barra=ex.v[e.v][1]==='barra';
  const kgRef=(e.sets.find(x=>!x.done&&x.kg)||e.sets.find(x=>x.kg)||{}).kg;
  return `<article class="ex ${done?'done':''}" data-i="${i}">
@@ -836,11 +894,18 @@ function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:is
  <div class="sets"><div class="set hd"><span>#</span><span>${tempo||corpo?'kg extra (opcional)':'kg'}</span><span>${tempo?'segundos':'reps'}</span><span></span></div>
  ${e.sets.map((x,j)=>`<div class="set"><span class="n">${j+1}</span><input inputmode="decimal" data-k="kg" data-i="${i}" data-j="${j}" value="${esc(x.kg)}" placeholder="${tempo||corpo?'—':''}" aria-label="Carga série ${j+1}"><input inputmode="numeric" data-k="r" data-i="${i}" data-j="${j}" value="${esc(x.r)}" placeholder="${esc(pr.reps)}" aria-label="${tempo?'Segundos':'Repetições'} série ${j+1}"><button class="chk ${x.done?'on':''}" data-a="done" data-i="${i}" data-j="${j}" aria-label="Concluir série">✓</button></div>`).join('')}
  </div>
- <div class="row" style="margin-top:8px"><button class="btn sm" data-a="addset" data-i="${i}">+ série</button>${e.sets.length>1?`<button class="btn sm" data-a="rmset" data-i="${i}">− série</button>`:''}</div>
+ <div class="row" style="margin-top:8px"><button class="btn sm" data-a="addset" data-i="${i}">+ série</button>${e.sets.length>1?`<button class="btn sm" data-a="rmset" data-i="${i}">− série</button>`:''}${s.slots.length>2&&!e.sets.some(x=>x.done)?`<button class="btn sm rmex" data-a="rmex" data-sid="${s.i}" data-k="${esc(e.k||s.slots[i].k)}" style="margin-left:auto">${pendingRm===(e.k||s.slots[i].k)?'Confirmar remoção':'Remover exercício'}</button>`:''}</div>
+ ${pendingRm===(e.k||s.slots[i].k)?rmPreview(s.i,pendingRm):''}
+ ${sl.bonus?`<p class="small muted" style="margin:6px 0 0">Inclui +${sl.bonus} ${sl.bonus>1?'séries':'série'} para compensar exercício removido.</p>`:''}
  ${histTxt(vid(e.p,e.v),tempo)}
  <details class="cue"><summary>Como executar</summary><p style="margin:6px 0 0">${tempo?'Antebraços sob os ombros, corpo em linha reta da cabeça aos calcanhares. Contraia abdômen e glúteos, sem deixar o quadril cair nem subir. Respire normalmente. Se a lombar ceder, a série acabou; vários apoios curtos de 10–20 s com postura perfeita valem mais que um longo malfeito.':esc(ex.cue)}</p></details>
  </article>`}
 
+function leanHTML(sp,w){const mx=Math.max(...sp.map(x=>x.slots.length)),warn=sp.warn||[],g=G[S.perfil.obj];
+ return `<div class="panel" style="margin:12px 0"><h3>Quantos exercícios por treino?</h3><p class="small muted" style="margin:4px 0 8px">Menos exercícios não significa treino pior: o que gera resultado é o total de séries por músculo na semana. Ao tirar um exercício, o app passa as séries dele para os que trabalham o mesmo músculo, mantendo cada um na faixa do seu objetivo (${g.vol[0]}–${g.vol[1]} séries).</p>
+ <div class="row"><label class="f" style="flex:1;min-width:180px">Máximo por treino<select id="leanmax">${[[0,'Sugestão do app ('+mx+')'],[6,'6 exercícios'],[5,'5 exercícios'],[4,'4 exercícios']].map(([v,t])=>`<option value="${v}" ${(+S.perfil.maxEx||0)===v?'selected':''}>${t}</option>`).join('')}</select></label><button class="btn sm" data-a="lean" style="align-self:flex-end">Aplicar</button></div>
+ <label class="chkl small" style="margin-top:8px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="compvol" ${S.perfil.comp===false?'':'checked'}> Compensar o volume ao remover exercícios</label>
+ ${warn.length?`<p class="small" style="margin:8px 0 0"><b>Atenção:</b> ${esc(warn.map(x=>M[x.m]+(x.v<.5?' sem exercício direto':` com ${fmt1(x.v)} séries/semana`)).join('; '))}. Abaixo de ~4 séries por músculo na semana o ganho fica pequeno (Iversen 2021).</p>`:''}</div>`}
 function vPlano(){const P=S.perfil,g=G[P.obj],w=curWeek(),sp=split(),mv=muscleVol(Math.max(w,readaptWeeks()+1)),vmax=Math.max(g.vol[1]+4,...Object.values(mv));
  return `<div class="grid2"><div>
  <h2 style="font-size:clamp(30px,4.5vw,42px)">Seu ciclo de treino</h2>
@@ -859,7 +924,8 @@ function vPlano(){const P=S.perfil,g=G[P.obj],w=curWeek(),sp=split(),mv=muscleVo
  ${STANDALONE?remHTML():''}
  ${isAva()?`<div class="banner ok" style="margin:10px 0 0"><b>Modo avançado:</b> monte seu treino. Troque o aparelho de cada exercício no cartão do treino e ajuste séries e repetições aqui (ex.: 4 e 6–8). Campo vazio = sugestão do app. Na readaptação e no deload o app reduz suas séries na mesma proporção. ${S.custom&&Object.keys(S.custom).length?'<button class="btn sm" data-a="resetcustom" style="margin-left:6px">Voltar às sugestões do app</button>':''}</div>`:''}
  <p class="muted small" style="margin:4px 0 0">O rodízio segue a ordem A, B, C… independente do dia da semana: faltou um dia, faça o próximo da fila. Valores da semana atual.</p>
- ${sp.map(s=>`<div class="sess"><h3>Treino ${s.letra} · ${esc(s.nome)}</h3><ol>${s.slots.map((sl,i)=>{const pr=prescribe(sl,i,w);return `<li>${esc(vname(vid(sl.p,variant(s.i,i,sl))))} ${isAva()?`<span class="ced"><input data-cs="${sl.k}" data-f2="sets" inputmode="numeric" maxlength="2" value="${(S.custom||{})[sl.k]?.sets||''}" placeholder="${prescribe({...sl,k:null},i,Math.max(w,readaptWeeks())).sets}" aria-label="Séries">×<input data-cs="${sl.k}" data-f2="reps" maxlength="7" value="${esc((S.custom||{})[sl.k]?.reps||'')}" placeholder="${esc(prescribe({...sl,k:null},i,Math.max(w,readaptWeeks())).reps)}" aria-label="Repetições" style="width:76px"></span>`:`<span>${pr.sets}×${pr.reps} · sobrando ~${pr.rir}</span>`}</li>`}).join('')}</ol></div>`).join('')}
+ ${leanHTML(sp,w)}
+ ${sp.map(s=>`<div class="sess"><h3>Treino ${s.letra} · ${esc(s.nome)} <span class="small muted" style="font-weight:400">· ${s.slots.length} exercícios · ~${sessMin(s,w)} min${s.mod?' · personalizado':''}</span></h3><ol>${s.slots.map((sl,i)=>{const pr=prescribe(sl,i,w);return `<li>${esc(vname(vid(sl.p,variant(s.i,i,sl))))}${sl.bonus?` <span class="tag" title="séries a mais para compensar exercício removido">+${sl.bonus}</span>`:''}${sl.added?' <span class="tag">adicionado</span>':''} ${isAva()?`<span class="ced"><input data-cs="${sl.k}" data-f2="sets" inputmode="numeric" maxlength="2" value="${(S.custom||{})[sl.k]?.sets||''}" placeholder="${prescribe({...sl,k:null},i,Math.max(w,readaptWeeks())).sets}" aria-label="Séries">×<input data-cs="${sl.k}" data-f2="reps" maxlength="7" value="${esc((S.custom||{})[sl.k]?.reps||'')}" placeholder="${esc(prescribe({...sl,k:null},i,Math.max(w,readaptWeeks())).reps)}" aria-label="Repetições" style="width:76px"></span>`:`<span>${pr.sets}×${pr.reps} · sobrando ~${pr.rir}</span>`}${s.slots.length>2?` <button class="lnk" data-a="rmex" data-sid="${s.i}" data-k="${esc(sl.k)}" aria-label="Remover ${esc(vname(vid(sl.p,variant(s.i,i,sl))))}">${pendingRm===sl.k?'confirmar':'remover'}</button>`:''}${pendingRm===sl.k?rmPreview(s.i,sl.k):''}</li>`}).join('')}</ol><div class="row">${s.mod?`<button class="btn sm" data-a="modreset" data-sid="${s.i}">Restaurar original</button>`:''}<button class="btn sm" data-a="addopen" data-sid="${s.i}" data-go="hoje">+ Adicionar exercício</button></div></div>`).join('')}
  </div>
  <aside class="side"><div class="panel" style="margin-bottom:16px"><h2>Ficha atual</h2>${fichaHTML(true)}<p class="small muted" style="margin:10px 0 0">Cada ficha tem seu ciclo: readaptação só quando você volta de uma pausa, bloco de 4 semanas e deload. Ao mudar o treino, o app ajusta dias, volume, faixa de repetições e exercícios conforme seu acompanhamento.</p></div><div class="panel">
  <h2>Volume semanal por músculo</h2>
@@ -975,6 +1041,7 @@ function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o p
  <div class="sci">
  <div class="panel"><h3>Voltando após 3 meses</h3><p>Estudos de destreino e retreino mostram que força e massa caem na pausa, mas voltam rápido: em um estudo finlandês, cerca de 5 semanas de retreino bastaram para recuperar o nível anterior; um ensaio randomizado de 2024 concluiu que pausas curtas não devem preocupar quem treina a vida toda. O que se readapta mais devagar são tendões e articulações, por isso 2–4 semanas com volume de 50% subindo e RIR alto.</p></div>
  <div class="panel"><h3>Volume: séries por músculo</h3><p>Schoenfeld, Ogborn e Krieger (2017) mostraram relação dose-resposta: mais séries semanais, mais hipertrofia. Pelland e colaboradores (2024) confirmaram, com retornos decrescentes, e viram que a força responde menos ao volume e mais à frequência e à carga. Daí a faixa de 10–20 séries para hipertrofia e menos volume para força.</p></div>
+ <div class="panel"><h3>Menos exercícios, mesmo resultado</h3><p>O que conta para o músculo é o total de séries efetivas na semana, não quantos exercícios diferentes aparecem na ficha. Iversen e colaboradores (2021) mostraram que um treino enxuto, com poucos exercícios multiarticulares e pelo menos ~4 séries semanais por músculo, já traz ganhos de força e massa. Por isso, ao remover um exercício, o app passa as séries dele para os que trabalham o mesmo músculo (até 2 a mais por exercício e 5 no total) e só avisa quando um músculo cai abaixo desse mínimo. Ao adicionar, sugere os músculos abaixo da faixa do seu objetivo e coloca os compostos antes dos isolados, porque exercícios multiarticulares feitos primeiro rendem mais repetições (Simão et al., 2012).</p></div>
  <div class="panel"><h3>Intensidade por RIR</h3><p>A escala de repetições em reserva (Zourdos, Helms e colegas, 2016) mede o esforço pelo que sobra: RIR 2 = mais duas repetições possíveis. É confiável para prescrever carga, e fica mais precisa com experiência. O ACSM 2026 não achou vantagem consistente em ir até a falha, então o app fica entre RIR 1 e 3.</p></div>
  <div class="panel"><h3>Frequência e divisão</h3><p>ACSM (2009): 2–3 dias para iniciantes, 3–4 para intermediários, 4–5 para avançados, cada músculo cerca de 2× por semana. A divisão do app muda com seus dias: corpo inteiro (2–3), superiores/inferiores (4), híbrida (5) e empurrar/puxar/pernas (6).</p></div>
  <div class="panel"><h3>Progressão dupla e deload</h3><p>Sobrecarga progressiva é o princípio central do ACSM. Primeiro aumenta as repetições dentro da faixa; quando bate o topo em todas as séries, sobe a carga (2–2,5 kg em membros superiores e isolados, ~5 kg em compostos de perna). A cada 4 semanas, uma semana mais leve para dissipar fadiga.</p></div>
@@ -990,6 +1057,8 @@ function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o p
  <li>ACSM. Atualização do posicionamento sobre treinamento resistido (137 revisões sistemáticas). <a href="https://acsm.org/resistance-training-guidelines-update-2026/">acsm.org, 2026</a></li>
  <li>Schoenfeld, Ogborn, Krieger. Dose-response relationship between weekly resistance training volume and increases in muscle mass. <a href="https://researchgate.net/profile/Brad-Schoenfeld/publication/305455324_Dose-response_relationship_between_weekly_resistance_training_volume_and_increases_in_muscle_mass_A_systematic_review_and_meta-analysis/links/59dc0269458515e9ab4527d6/Dose-response-relationship-between-weekly-resistance-training-volume-and-increases-in-muscle-mass-A-systematic-review-and-meta-analysis.pdf">J Sports Sci, 2017</a></li>
  <li>Ralston et al. The effect of weekly set volume on strength gain. <a href="https://pubmed.ncbi.nlm.nih.gov/28755103/">Sports Med, 2017</a></li>
+ <li>Iversen et al. No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review. <a href="https://pubmed.ncbi.nlm.nih.gov/34125411/">Sports Medicine, 2021</a></li>
+ <li>Simão et al. Exercise order in resistance training. <a href="https://pubmed.ncbi.nlm.nih.gov/22292516/">Sports Medicine, 2012</a></li>
  <li>Pelland et al. The resistance training dose-response: meta-regressions on weekly volume and frequency. <a href="https://sportrxiv.org/index.php/server/preprint/view/460">SportRxiv, 2024</a></li>
  <li>Zourdos et al. Novel resistance training-specific RPE scale measuring repetitions in reserve. <a href="https://openrepository.aut.ac.nz/items/efef3b25-6701-4fb5-bb82-55fcd2a26027/full">J Strength Cond Res, 2016</a></li>
  <li>Repetitions in Reserve is a reliable tool for prescribing resistance training load. <a href="https://pubmed.ncbi.nlm.nih.gov/36135029/">2022</a></li>
@@ -1199,6 +1268,7 @@ const docWrap=(t,lead,body)=>`<article class="doc"><h1>${t}</h1>${lead?`<p class
 function pFaq(){return docWrap('Perguntas frequentes','Respostas rápidas sobre o PersonalGym. Não achou o que procurava? <a href="#contato">Fale com a equipe</a>.',
  qa('O PersonalGym substitui um personal trainer ou um médico?','<p>Não. O app organiza o treino com base em diretrizes científicas (ACSM, OMS e meta-análises), mas não substitui a avaliação presencial de um profissional de educação física nem a liberação médica, especialmente se você tem dor, lesão, hipertensão, doença cardíaca ou outra condição de saúde.</p>')+
  qa('Como o app monta o meu treino?','<p>Você escolhe o objetivo (ganhar massa, definir, força, resistência ou sair do sedentarismo), os dias por semana e se está voltando de uma pausa. O app define a divisão, os exercícios, as séries, as repetições, o descanso e o esforço (RIR). Cada ficha tem um ciclo: readaptação quando necessário, 4 semanas de evolução e 1 de recuperação.</p>')+
+ qa('Acho muitos exercícios. Posso tirar ou adicionar?','<p>Pode. No cartão do exercício toque em <b>Remover exercício</b>; antes de confirmar, o app mostra quanto cada músculo perde e como vai compensar, passando as séries para os exercícios que trabalham o mesmo músculo. Em <b>Plano → Quantos exercícios por treino?</b> dá para deixar todos os treinos com no máximo 4, 5 ou 6 exercícios de uma vez. Para incluir, use <b>+ Adicionar exercício</b>: os sugeridos são os músculos que estão abaixo da faixa do seu objetivo. <b>Restaurar original</b> desfaz tudo.</p>')+
  qa('Treino em academias diferentes (TotalPass, Gympass). Funciona?','<p>Sim. Cada exercício é um padrão de movimento com várias opções de aparelho. Se uma academia não tem o equipamento, troque pela variação no cartão do exercício. As cargas de máquinas e polias ficam guardadas por academia, porque o mesmo "40 kg" muda de uma rede para outra.</p>')+
  qa('O que significa RIR?','<p><i>Reps In Reserve</i>, ou repetições na reserva: quantas repetições você ainda conseguiria fazer quando para a série. RIR 2 significa parar quando sentir que faria só mais duas com boa técnica.</p>')+
  qa('Quando posso mudar de treino?','<p>Ao concluir o bloco indicado, o app avisa e monta a próxima ficha com base no seu acompanhamento: frequência, esforço e evolução das cargas. Quem marcou o perfil como avançado pode mudar a qualquer momento e editar séries e repetições.</p>')+
@@ -1318,7 +1388,8 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='aemail')AF2.email=t.value;else if(t.id==='aname')AF2.name=t.value;else if(t.id==='apass')AF2.pass=t.value;
  if(t.dataset.c&&cform){cform[t.dataset.c]=t.value;liveEst()}});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
+ if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[sl.k||draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
+ else if(t.id==='compvol'){S.perfil.comp=t.checked?undefined:false;if(t.checked)delete S.perfil.comp;saveState();render()}
  else if(t.dataset.r){draft.ready[t.dataset.r]=+t.value;saveDraft();render()}
  else if(t.id==='rpe'){draft.rpe=+t.value;saveDraft()}
  else if(t.id==='gym'){if(t.value==='__new'){$('#newgym').hidden=false;$('#gymname').focus()}else{S.gym=t.value;saveState();render()}}
@@ -1337,6 +1408,16 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='discard'){draft=null;saveDraft();keepAwake(false);render()}
  else if(a==='done'){const j=+b.dataset.j,s=draft.ex[i].sets[j];s.done=!s.done;if(s.done){if(!s.r)s.r=String(topRep(prescribe(split()[draft.sid].slots[i],i,curWeek()).reps));if(!draft.start)draft.start=Date.now();keepAwake(true);const pr=prescribe(split()[draft.sid].slots[i],i,curWeek());startTimer(pr.rest[0],'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}saveDraft();render()}
  else if(a==='hold'){if(HOLD&&HOLD.i===i){const sec=Math.round((Date.now()-HOLD.t)/1000),st=draft.ex[i].sets,j=st.findIndex(x=>!x.done);clearInterval(holdInt);HOLD=null;if(j>=0){st[j].r=String(sec);st[j].done=true;if(!draft.start)draft.start=Date.now();saveDraft();startTimer(50,'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}render()}else{HOLD={i,t:Date.now()};clearInterval(holdInt);holdInt=setInterval(()=>{const el=$('#holdt');if(el)el.textContent=Math.round((Date.now()-HOLD.t)/1000)+' s'},250);render()}}
+ else if(a==='rmex'){const sid=+b.dataset.sid,k=b.dataset.k;if(pendingRm!==k){pendingRm=k;return render()}
+  const m0=bonusMap(split()),m=modsFor(sid),ad=m.add.findIndex(x=>x.k===k),nm=(()=>{const sl=split()[sid].slots.find(x=>x.k===k);return sl?slotLabel(sid,sl):''})();if(ad>=0)m.add.splice(ad,1);else if(!m.rm.includes(k))m.rm.push(k);
+  pendingRm=null;const comp=[];split().forEach(x=>x.slots.forEach(sl=>{if((sl.bonus||0)>(m0[sl.k]||0))comp.push(slotLabel(x.i,sl))}));modMsg=`Removido: ${nm}.${comp.length?' Séries compensadas em: '+comp.join(', ')+'.':''}`;saveState();render()}
+ else if(a==='rmcancel'){pendingRm=null;render()}
+ else if(a==='modreset'){const sid=+b.dataset.sid,k=modsKey();if(S.mods&&S.mods[k])delete S.mods[k][sid];modMsg='Treino restaurado para a sugestão original.';saveState();render()}
+ else if(a==='addopen'){addOpen=+b.dataset.sid;if(b.dataset.go){selSid=addOpen;location.hash='#hoje';return}render()}
+ else if(a==='addclose'){addOpen=null;render()}
+ else if(a==='addex'){const sid=+b.dataset.sid,p=$('#addp').value;if(!EX[p])return;const m=modsFor(sid),used=split()[sid].slots.filter(x=>x.p===p).map(x=>variant(sid,0,x));let v=EX[p].v.findIndex((_,j)=>!used.includes(j));if(v<0)v=0;
+  m.n=(m.n||0)+1;m.add.push({p,v,k:sid+'|a'+m.n});addOpen=null;modMsg=`Adicionado: ${EX[p].v[v][0]}.`;saveState();render()}
+ else if(a==='lean'){const mx=+$('#leanmax').value;if(mx)leanPlan(mx);else{if(S.mods)delete S.mods[modsKey()];S.perfil.maxEx=0}modMsg='';saveState();render()}
  else if(a==='addset'){const st=draft.ex[i].sets;st.push({kg:st[st.length-1]?.kg||'',r:'',done:false});saveDraft();render()}
  else if(a==='rmset'){draft.ex[i].sets.pop();saveDraft();render()}
  else if(a==='finish'){const s=split()[draft.sid],dur=+($('#dur').value)||(draft.start?Math.max(1,Math.round((Date.now()-draft.start)/6e4)):0);

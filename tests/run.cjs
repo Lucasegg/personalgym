@@ -164,6 +164,31 @@ async function page(b, opts = {}) {
       ok((await p.textContent('main .banner')).includes('Resumo do dia') && (await p.$$eval('.kpi', e => e.map(x => x.textContent).find(t => t.includes('cardio')))).startsWith('33'), 'resumo do dia e meta semanal somam cardio antes e depois');
       ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Remover e adicionar exercícios (volume compensado)');
+    { const p = await page(b); await user(p, { email: 'mods@teste.com', id: 'id-mods', name: 'Mods' });
+      await p.addInitScript(() => { const st = JSON.parse(localStorage.getItem('ft-state')); if (!st.perfil.tour) { st.perfil.tour = true; st.perfil.dias = 3; st.perfil.obj = 'hip'; localStorage.setItem('ft-state', JSON.stringify(st)); } });
+      await p.goto(M + '#hoje'); await p.waitForSelector('main', { state: 'visible', timeout: 8000 });
+      await p.click('[data-a=sess][data-i="0"]'); await p.waitForTimeout(300);
+      const n0 = (await p.$$('.ex[data-i]')).length;
+      const btn = async () => (await p.$$('.ex[data-i]'))[4].$('[data-a=rmex]');
+      await (await btn()).click(); await p.waitForTimeout(200);
+      ok((await p.textContent('.ex[data-i="4"] .banner')).includes('Ao remover'), 'remover mostra o efeito no volume antes de confirmar');
+      await (await btn()).click(); await p.waitForTimeout(300);
+      const n1 = (await p.$$('.ex[data-i]')).length;
+      ok(n1 === n0 - 1 && (await p.textContent('.addbox')).includes('Removido'), `exercício removido (${n0} → ${n1}) com aviso de compensação`);
+      await p.click('.addbox [data-a=addopen]'); await p.waitForTimeout(200);
+      const opt = await p.$eval('#addp', e => e.options[0].textContent);
+      await p.click('[data-a=addex]'); await p.waitForTimeout(300);
+      ok((await p.$$('.ex[data-i]')).length === n1 + 1, 'adicionar exercício sugerido (' + opt.trim() + ')');
+      await p.goto(M + '#plano'); await p.waitForTimeout(300);
+      ok((await p.$$('.sess .tag')).length > 0, 'plano marca exercícios adicionados/compensados');
+      await p.selectOption('#leanmax', '4'); await p.click('[data-a=lean]'); await p.waitForTimeout(300);
+      const counts = await p.$$eval('.sess ol', l => l.map(o => o.children.length));
+      ok(counts.every(c => c <= 4), 'treino enxuto deixa no máximo 4 exercícios por treino: ' + counts.join(','));
+      const st = await p.evaluate(() => JSON.parse(localStorage.getItem('ft-state')).mods);
+      ok(st && Object.keys(st).length > 0, 'personalização salva no estado (sincroniza)');
+      ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
     { const p = await page(b);
       await p.goto(M); await p.waitForTimeout(500);
