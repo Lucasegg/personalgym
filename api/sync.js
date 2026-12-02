@@ -1,15 +1,20 @@
 // API de sincronização: identifica o usuário (JWT ou cookie de sessão) e lê/grava só os dados dele.
 import { userId, sql, json, isAdmin, safe } from './_lib/auth.js';
+import { accessOf } from './_lib/access.js';
 
 const MAX_BODY = 200 * 1024;
 
 async function getHandler(req) {
   const uid = await userId(req);
   if (!uid) return json({ error: 'unauthorized' }, 401);
+  const access = await accessOf(uid);
+  // Sem acesso (cobrança ligada e não pagou): não entrega dados; o app mostra a tela de pagamento.
+  if (!access.has) return json({ isAdmin: false, access, state: null, stateUpdatedAt: 0, logs: [], deleted: [] });
   const [st] = await sql`SELECT body, updated_at FROM ft_state WHERE user_id = ${uid}`;
   const logs = await sql`SELECT id, body, deleted FROM ft_logs WHERE user_id = ${uid}`;
   return json({
     isAdmin: await isAdmin(uid),
+    access,
     state: st ? st.body : null,
     stateUpdatedAt: st ? Number(st.updated_at) : 0,
     logs: logs.filter(l => !l.deleted).map(l => l.body),
@@ -21,6 +26,7 @@ async function getHandler(req) {
 async function postHandler(req) {
   const uid = await userId(req);
   if (!uid) return json({ error: 'unauthorized' }, 401);
+  if (!(await accessOf(uid)).has) return json({ error: 'payment_required' }, 402);
   const text = await req.text();
   if (text.length > MAX_BODY) return json({ error: 'too_large' }, 413);
   let b;

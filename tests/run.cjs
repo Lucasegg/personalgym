@@ -189,6 +189,18 @@ async function page(b, opts = {}) {
       ok(st && Object.keys(st).length > 0, 'personalização salva no estado (sincroniza)');
       ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Acesso pago (Mercado Pago)');
+    { const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagante@teste.com', id: 'id-pag', name: 'Pagante' })); });
+      await p.route('https://www.mercadopago.com.br/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout</h1>' }));
+      await p.goto(M); await p.waitForSelector('[data-a=paygo]', { timeout: 8000 });
+      ok((await p.textContent('#landing')).includes('R$ 15,00'), 'conta nova sem pagamento vê a tela de ativação com o preço');
+      ok(!(await p.isVisible('main')), 'o app não abre antes do pagamento');
+      await p.click('[data-a=paygo]'); await p.waitForURL(/mercadopago\.com\.br/, { timeout: 8000 });
+      ok(p.url().includes('pref_id=teste'), 'botão leva ao checkout do Mercado Pago');
+      await p.goto(M + '?pedido=11111111-2222-3333-4444-555555555555'); await p.waitForSelector('[data-a=onb][data-k=sit]', { timeout: 8000 });
+      ok(true, 'na volta do checkout o pagamento é conferido e libera o app (questionário inicial)');
+      ok(p.errs.length === 0, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('Acessibilidade (axe-core: sem problemas graves ou críticos)');
     { const p = await page(b);
       await p.goto(M); await p.waitForTimeout(500);
