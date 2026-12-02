@@ -8,6 +8,7 @@ const MP = 'https://api.mercadopago.com';
 export const DEFAULT_PRICE = 1500; // R$ 15,00 por mês
 export const DAYS = 30;            // cada pagamento libera 30 dias (mensalidade)
 export const RENEW_DAYS = 7;       // dá para renovar a partir de 7 dias antes de vencer
+export const DEFAULT_PROMO = { price: 999, months: 3 }; // promoção: as 3 primeiras mensalidades a R$ 9,99
 
 /** O Mercado Pago está configurado neste ambiente? */
 export const mpReady = () => !!process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -18,11 +19,26 @@ export async function paywallOn() { return (await getSetting('paywall', false)) 
 /** Preço atual em centavos. */
 export async function priceCents() { const p = Number(await getSetting('price_cents', DEFAULT_PRICE)); return Number.isInteger(p) && p >= 100 ? p : DEFAULT_PRICE; }
 
+/** Promoção de entrada: { price, months } (months 0 = sem promoção). */
+export async function promoCfg() {
+  const p = Number(await getSetting('promo_price_cents', DEFAULT_PROMO.price)), m = Number(await getSetting('promo_months', DEFAULT_PROMO.months));
+  return { price: Number.isInteger(p) && p >= 100 ? p : DEFAULT_PROMO.price, months: Number.isInteger(m) && m >= 0 && m <= 24 ? m : DEFAULT_PROMO.months };
+}
+
+/** Preço da próxima mensalidade do usuário: promocional enquanto ele tiver menos de N pagamentos aprovados. */
+export async function priceFor(uid) {
+  const [base, promo] = await Promise.all([priceCents(), promoCfg()]);
+  let paid = 0;
+  if (uid) { const [r] = await sql`SELECT count(*)::int AS n FROM ft_orders WHERE user_id = ${uid} AND status = 'pago'`; paid = r.n; }
+  const promoLeft = promo.months > 0 && promo.price < base ? Math.max(0, promo.months - paid) : 0;
+  return { price: promoLeft ? promo.price : base, base, promo: promo.months > 0 && promo.price < base ? promo : null, promoLeft, paid };
+}
+
 /** Situação de acesso do usuário: { paywall, has, kind, price, mp, expires, days, canRenew }.
  *  Mensalidade: acesso "pago" vale até expires; cortesia e conta antiga não vencem; admin sempre entra. */
 export async function accessOf(uid) {
-  const [on, price] = await Promise.all([paywallOn(), priceCents()]);
-  const out = { paywall: on, price, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
+  const [on, pf] = await Promise.all([paywallOn(), priceFor(uid)]);
+  const out = { paywall: on, price: pf.price, base: pf.base, promo: pf.promo, promoLeft: pf.promoLeft, paidCount: pf.paid, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
   if (!uid) return { ...out, has: false };
   const [a] = await sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`;
   if (a) {
@@ -49,7 +65,8 @@ const mpDate = d => new Date(d).toISOString().replace('Z', '+00:00');
 
 /** Cria (ou reaproveita) o pedido aberto do usuário e devolve o link do checkout. */
 export async function createCheckout(uid, email, origin) {
-  const price = await priceCents();
+  const pf = await priceFor(uid), price = pf.price;
+  const title = pf.promoLeft ? `PersonalGym · mensalidade promocional (${pf.paid + 1}/${pf.promo.months})` : 'PersonalGym · mensalidade (30 dias)';
   let [o] = await sql`SELECT id FROM ft_orders WHERE user_id = ${uid} AND status = 'aberto' AND price_cents = ${price} AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 1`;
   if (!o) [o] = await sql`INSERT INTO ft_orders (user_id, price_cents, days) VALUES (${uid}, ${price}, ${DAYS}) RETURNING id`;
   const back = `${origin}/?pedido=${o.id}`;
@@ -58,7 +75,7 @@ export async function createCheckout(uid, email, origin) {
     method: 'POST',
     headers: { 'x-idempotency-key': `pref-${o.id}-${Math.floor(Date.now() / 600e3)}` },
     body: JSON.stringify({
-      items: [{ id: 'mensalidade', title: 'PersonalGym · mensalidade (30 dias)', description: 'Acesso de 30 dias à sua ficha de treino personalizada', quantity: 1, currency_id: 'BRL', unit_price: price / 100 }],
+      items: [{ id: pf.promoLeft ? 'mensalidade_promo' : 'mensalidade', title, description: 'Acesso de 30 dias à sua ficha de treino personalizada', quantity: 1, currency_id: 'BRL', unit_price: price / 100 }],
       external_reference: o.id,
       payer: email ? { email } : undefined,
       back_urls: { success: back, pending: back, failure: back },

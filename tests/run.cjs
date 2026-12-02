@@ -193,7 +193,7 @@ async function page(b, opts = {}) {
     { const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagante@teste.com', id: 'id-pag', name: 'Pagante' })); });
       await p.route('https://www.mercadopago.com.br/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>checkout</h1>' }));
       await p.goto(M); await p.waitForSelector('[data-a=paygo]', { timeout: 8000 });
-      ok((await p.textContent('#landing')).includes('R$ 15,00') && (await p.textContent('#landing')).includes('30 dias'), 'conta nova sem pagamento vê a tela de ativação com a mensalidade');
+      ok((await p.textContent('#landing')).includes('R$ 9,99') && (await p.textContent('#landing')).includes('R$ 15,00/mês') && (await p.textContent('#landing')).includes('30 dias'), 'conta nova vê a mensalidade promocional (R$ 9,99) e o preço depois (R$ 15,00)');
       ok(!(await p.isVisible('main')), 'o app não abre antes do pagamento');
       await p.click('[data-a=paygo]'); await p.waitForURL(/mercadopago\.com\.br/, { timeout: 8000 });
       ok(p.url().includes('pref_id=teste'), 'botão leva ao checkout do Mercado Pago');
@@ -203,7 +203,7 @@ async function page(b, opts = {}) {
 
     console.log('Mensalidade: preço na tela inicial e aviso de vencimento');
     { const p = await page(b); await p.goto(M); await p.waitForSelector('#preco', { timeout: 8000 });
-      ok((await p.textContent('#preco')).includes('R$ 15,00') && (await p.textContent('#preco')).includes('por mês'), 'tela inicial mostra R$ 15,00 por mês');
+      ok((await p.textContent('#preco')).includes('R$ 9,99') && (await p.textContent('#preco')).includes('3 primeiros meses') && (await p.textContent('#preco')).includes('R$ 15,00/mês'), 'tela inicial mostra a promoção: R$ 9,99 nos 3 primeiros meses, depois R$ 15,00');
       const q = await page(b); await user(q, { email: 'vencendo@teste.com', id: 'id-venc', name: 'Venc' }); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(600);
       ok((await q.textContent('main')).includes('Sua mensalidade vence em 3 dias'), 'faltando 3 dias o app avisa e oferece renovar');
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }

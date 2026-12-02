@@ -5,7 +5,7 @@ import { accessOf, createCheckout, checkOrders, mpReady } from './_lib/access.js
 /** GET: situação do usuário logado. Sem login: só { paywall, price, period } para a tela inicial. */
 async function getHandler(req) {
   const uid = await userId(req);
-  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, period: a.period }); }
+  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period }); }
   return json(await accessOf(uid));
 }
 

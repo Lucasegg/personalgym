@@ -1,6 +1,6 @@
 // Painel admin: só usuários com papel "admin" no Neon Auth.
 import { userId, sql, json, isAdmin, getSetting, safe } from './_lib/auth.js';
-import { paywallOn, priceCents, mpReady } from './_lib/access.js';
+import { paywallOn, priceCents, mpReady, promoCfg } from './_lib/access.js';
 
 async function guard(req) {
   const uid = await userId(req);
@@ -21,7 +21,7 @@ async function getHandler(req) {
   const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
   const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
-  return json({ me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), mp: mpReady(), users, messages, orders });
+  return json({ me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
 }
 
 // { action: 'role', id, role: 'admin' | 'user' }  ou  { action: 'signup', open: boolean }
@@ -55,6 +55,13 @@ async function postHandler(req) {
     await sql`INSERT INTO ft_settings (key, value) VALUES ('price_cents', ${JSON.stringify(c)})
       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true, price: c });
+  }
+  if (b.action === 'promo') {
+    const c = Math.round(Number(b.cents)), m = Math.round(Number(b.months));
+    if (!Number.isInteger(c) || c < 100 || c > 100000 || !Number.isInteger(m) || m < 0 || m > 24) return json({ error: 'bad_request' }, 400);
+    for (const [k, v] of [['promo_price_cents', c], ['promo_months', m]])
+      await sql`INSERT INTO ft_settings (key, value) VALUES (${k}, ${JSON.stringify(v)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+    return json({ ok: true });
   }
   if (b.action === 'grant' || b.action === 'revoke') {
     if (typeof b.id !== 'string' || b.id.length > 80) return json({ error: 'bad_request' }, 400);
