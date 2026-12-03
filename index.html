@@ -142,9 +142,10 @@ body.gated{padding-bottom:0}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
 .trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:13px;color:var(--mute)}
 .trust span::before{content:"✓ ";color:var(--grn);font-weight:700}
-.stack{position:relative;min-height:430px}
-.stack .card{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px rgba(20,28,40,.12);padding:16px}
-.stack{min-height:470px}.stack .c1{left:0;right:10%;top:0}.stack .c2{right:0;width:60%;top:186px}.stack .c3{left:2%;width:40%;top:300px}
+.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:560px;width:100%;justify-self:end}
+.stack .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px rgba(20,28,40,.12);padding:18px;margin:0}
+.stack .c3 .bv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.trust .tprice{flex-basis:100%;color:var(--ink)}
 .c1 .exh{grid-template-columns:auto minmax(0,1fr) auto}
 .c1 h3{font-size:22px}.c1 .num{background:var(--red)}
 .mini{font-size:13px;color:var(--mute)}
@@ -174,7 +175,7 @@ body.gated{padding-bottom:0}
 .atabs button{border:0;background:none;font:600 15px Inter,sans-serif;padding:10px;border-radius:9px;color:var(--mute);cursor:pointer}
 .atabs button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .lg-foot{padding-block:28px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
-@media(max-width:600px){.lg-top .row .red{display:none}.stack{min-height:520px}.stack .c1{right:0}.stack .c2{width:78%;top:236px}.stack .c3{width:60%;top:360px;left:0}}
+@media(max-width:600px){.lg-top .row .red{display:none}.stack{justify-self:stretch}}
 .ced{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
 .ced input{width:46px;min-height:34px;padding:4px 6px;text-align:center;font-size:15px}
 .doc{max-width:780px}
@@ -1232,11 +1233,11 @@ function vLanding(){const demo=EX.squat;
   <h1>Seu personal de bolso.<br><em>Em qualquer academia.</em></h1>
   <p class="lead">Plano de treino montado para o seu objetivo, com readaptação depois de uma pausa, cargas sugeridas a cada série e acompanhamento da sua evolução. Trocou de academia pelo TotalPass? O treino continua o mesmo.</p>
   <div class="cta"><button class="btn lg red" data-a="goauth" data-m="signup">${IS_APP?'Criar conta':PUB.paywall?'Assinar por '+brl(hasPromo()?PUB.promo.price:PUB.base)+'/mês':'Criar conta grátis'}</button><button class="btn lg" data-a="goauth" data-m="login">Já tenho conta</button></div>
-  <div class="trust">${showPrice()?`<span><b>${promoLine()}</b> · sem fidelidade</span>`:''}<span>Baseado em ciência (ACSM, OMS)</span><span>Funciona offline</span><span>Celular e computador</span></div></div>
+  <div class="trust">${showPrice()?`<span class="tprice"><b>${promoLine()}</b> · sem fidelidade</span>`:''}<span>Baseado em ciência (ACSM, OMS)</span><span>Funciona offline</span><span>Celular e computador</span></div></div>
   <div class="stack" aria-hidden="true">
    <div class="card c1"><div class="exh"><span class="num">1</span><div><h3>Agachamento livre</h3><p class="meta">Quadríceps, Glúteos · <span class="tag">barra</span></p><p class="tgt" style="margin:10px 0 0"><b>3 × 8–10</b> · pare com ~2 sobrando</p><p class="sug" style="margin:8px 0 0">Última vez: 80 kg × 10, 10, 10 → hoje suba para 85 kg.</p></div><div class="figwrap">${figSVG('squat',96)}</div></div></div>
    <div class="card c2"><p class="mini" style="margin:0 0 8px"><b style="color:var(--ink)">Check-in da semana</b> · 3 de 4</p><div class="wstrip">${['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((d,i)=>`<div class="wd ${[0,2,3].includes(i)?'m':''}"><span>${d}</span><i style="${[0,2,3].includes(i)?'background:var(--red);border-color:var(--red)':''}">${[0,2,3].includes(i)?'✓':''}</i></div>`).join('')}</div></div>
-   <div class="card c3"><p class="mini" style="margin:0">Em 8 semanas</p><div class="bigv" style="color:var(--grn)">−2,8 kg</div><p class="mini" style="margin:2px 0 6px">de gordura</p><div class="bigv">+2,0 kg</div><p class="mini" style="margin:2px 0 0">de massa magra</p></div>
+   <div class="card c3"><p class="mini" style="margin:0 0 8px"><b style="color:var(--ink)">Em 8 semanas</b></p><div class="bv"><div><div class="bigv" style="color:var(--grn)">−2,8 kg</div><p class="mini" style="margin:4px 0 0">de gordura</p></div><div><div class="bigv">+2,0 kg</div><p class="mini" style="margin:4px 0 0">de massa magra</p></div></div></div>
   </div></div></section>
  <section class="wrap sec"><h2 class="t">Tudo que um bom personal faria</h2><p class="d">Do primeiro dia de volta até a próxima ficha, o app decide com você o que fazer em cada treino.</p>
   <div class="feat">
