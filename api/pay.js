@@ -3,14 +3,33 @@
 import { userId, sql, json, safe } from './_lib/auth.js';
 import { gymList, accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
 
+// Endereços antigos: quando o domínio novo estiver no ar, o app manda quem abrir por eles para o novo.
+const NEW_SITE = 'https://gymguia.com.br';
+const OLD_HOSTS = ['personalgym-app.vercel.app', 'personalgym-khaki.vercel.app'];
+let newOk = { at: 0, ok: false };
+/** O domínio novo já responde com este app? (confere a cada 10 min) */
+async function newSiteUp() {
+  if (Date.now() - newOk.at < 600e3) return newOk.ok;
+  let ok = false;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+    const r = await fetch(NEW_SITE + '/api/pay', { signal: c.signal, redirect: 'manual' }); clearTimeout(t);
+    if (r.ok) { const d = await r.json(); ok = typeof d.paywall === 'boolean' && 'trial' in d; }
+  } catch { ok = false; }
+  newOk = { at: Date.now(), ok };
+  return ok;
+}
+/** Endereço novo para onde mandar quem está num endereço antigo (ou null). */
+async function moveTo(req) { return OLD_HOSTS.includes(new URL(req.url).host) && await newSiteUp() ? NEW_SITE : null; }
+
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 /** GET: situação do usuário logado. Sem login: só preço e promoção para a tela inicial. */
 async function getHandler(req) {
   const uid = await userId(req);
-  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial, gyms: await gymList() }); }
+  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial, gyms: await gymList(), moveTo: await moveTo(req) }); }
   if (mpReady()) { try { await syncUserSubs(uid, 600); } catch (e) { console.error('sync_assinatura', e?.message); } }
-  return json({ ...(await accessOf(uid)), gyms: await gymList() });
+  return json({ ...(await accessOf(uid)), gyms: await gymList(), moveTo: await moveTo(req) });
 }
 
 /** POST { action: 'checkout' } → { url } | 'subscribe' { email? } → { url } | 'cancelsub' | 'check' { order? }. */

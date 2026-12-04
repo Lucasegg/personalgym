@@ -299,6 +299,24 @@ async function page(b, opts = {}) {
       ok(!(await p.evaluate(() => document.body.classList.contains('gthemed'))), 'dá para desligar as cores no app todo');
       ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Mudança para gymguia.com.br (endereço antigo)');
+    { await fetch(M + 'api/_mock?move=1&posts=0');
+      const p = await page(b); await user(p, { email: 'mudanca@teste.com', id: 'id-mud', name: 'Mud' });
+      await p.route('https://gymguia.com.br/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>gymguia</h1>' }));
+      await p.goto(M + '#plano'); await p.waitForURL(/gymguia\.com\.br/, { timeout: 10000 });
+      const m = await fetch(M + 'api/_mock').then(r => r.json());
+      ok(p.url() === 'https://gymguia.com.br/#plano', 'no navegador, o endereço antigo leva sozinho para gymguia.com.br (mesma página)');
+      ok(m.syncPosts >= 1, 'antes de mudar, sincroniza os dados do aparelho');
+      const q = await page(b); await user(q, { email: 'atalho@teste.com', id: 'id-at', name: 'At' }); await q.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { get: () => true }); });
+      await q.route('https://gymguia.com.br/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>gymguia</h1>' }));
+      await q.goto(M + '#hoje'); await q.waitForSelector('[data-a=movego]', { timeout: 10000 });
+      ok((await q.textContent('#landing')).includes('Agora somos GymGuia'), 'no atalho da tela de início, explica a mudança e como adicionar o novo');
+      const v = await axeScan(q); ok(!v.length, 'tela da mudança sem problemas de acessibilidade ' + v.join('; '));
+      await q.click('[data-a=movego]'); await q.waitForURL(/gymguia\.com\.br/, { timeout: 10000 });
+      ok(q.url().startsWith('https://gymguia.com.br/'), 'botão "Abrir o GymGuia" leva ao endereço novo');
+      await fetch(M + 'api/_mock?move=0');
+      ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
