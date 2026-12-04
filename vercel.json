@@ -57,5 +57,11 @@
       "source": "/api/auth/:path*",
       "destination": "/api/authproxy?__p=:path*"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron",
+      "schedule": "30 10 * * *"
+    }
   ]
 }

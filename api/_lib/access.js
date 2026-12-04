@@ -9,6 +9,10 @@ export const DEFAULT_PRICE = 1500; // R$ 15,00 por mês
 export const DAYS = 30;            // cada pagamento libera 30 dias (mensalidade)
 export const RENEW_DAYS = 7;       // dá para renovar a partir de 7 dias antes de vencer
 export const DEFAULT_PROMO = { price: 999, months: 3 }; // promoção: as 3 primeiras mensalidades a R$ 9,99
+export const GRACE_DAYS = 3;       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
+export const REF_DAYS = 30;        // indicação: dias ganhos por amigo que pagou a 1ª mensalidade
+export const REF_MAX_YEAR = 12;    // limite de recompensas por indicação em 12 meses
+const SUB_STATUS = { pending: 'pendente', authorized: 'ativa', paused: 'pausada', cancelled: 'cancelada' };
 
 /** O Mercado Pago está configurado neste ambiente? */
 export const mpReady = () => !!process.env.MERCADOPAGO_ACCESS_TOKEN;
@@ -40,13 +44,18 @@ export async function accessOf(uid) {
   const [on, pf] = await Promise.all([paywallOn(), priceFor(uid)]);
   const out = { paywall: on, price: pf.price, base: pf.base, promo: pf.promo, promoLeft: pf.promoLeft, paidCount: pf.paid, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
   if (!uid) return { ...out, has: false };
-  const [a] = await sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`;
+  const [[a], sub] = await Promise.all([sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`, currentSub(uid)]);
   if (a) {
     out.kind = a.kind;
     if (a.expires_at) { out.expires = new Date(a.expires_at).toISOString(); out.days = Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5); }
   }
-  const valid = !!a && (!a.expires_at || new Date(a.expires_at) > new Date());
-  out.canRenew = on && (!valid || (a.kind === 'pago' && out.days <= RENEW_DAYS));
+  if (sub) out.sub = { id: sub.id, status: sub.status, amount: sub.amount_cents, next: sub.next_at ? new Date(sub.next_at).toISOString() : null, email: maskEmail(sub.payer_email) };
+  const subOn = !!sub && sub.status === 'ativa';
+  // Assinatura ativa: alguns dias de tolerância depois do vencimento, enquanto o cartão é cobrado.
+  const limit = a && a.expires_at ? new Date(a.expires_at).getTime() + (subOn ? GRACE_DAYS * 864e5 : 0) : 0;
+  const valid = !!a && (!a.expires_at || limit > Date.now());
+  out.canRenew = on && !subOn && (!valid || (a.kind === 'pago' && out.days <= RENEW_DAYS));
+  out.canSubscribe = on && !subOn && (!a || a.kind === 'pago' || !valid);
   if (!on || valid) return out;
   if (await isAdmin(uid)) { out.kind = 'admin'; out.canRenew = false; return out; }
   return { ...out, has: false };
@@ -95,6 +104,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Confere um pagamento buscado na API e atualiza pedido e acesso. Devolve o status do pedido. */
 export async function applyPayment(pg) {
   const ref = String(pg.external_reference || '');
+  if (ref.startsWith('sub-') && UUID.test(ref.slice(4))) {
+    const [sub] = await sql`SELECT * FROM ft_subs WHERE id = ${ref.slice(4)}::uuid`;
+    return sub ? applySubPayment(sub, pg) : null;
+  }
   if (!UUID.test(ref)) return null;
   const [o] = await sql`SELECT id, user_id, status, price_cents FROM ft_orders WHERE id = ${ref}::uuid`;
   if (!o) return null;
@@ -102,20 +115,13 @@ export async function applyPayment(pg) {
     if (pg.currency_id !== 'BRL' || Math.round(Number(pg.transaction_amount) * 100) !== o.price_cents) return o.status;
     // Só a primeira confirmação de cada pedido soma dias (avisos repetidos não estendem de novo).
     const done = await sql`UPDATE ft_orders SET status = 'pago', mp_payment_id = ${String(pg.id)}, method = ${pg.payment_type_id || null}, paid_at = now() WHERE id = ${o.id} AND status = 'aberto' RETURNING days`;
-    if (done.length) {
-      const d = done[0].days || DAYS;
-      // Renovação antes de vencer soma a partir do vencimento; depois de vencido, a partir de hoje.
-      await sql`INSERT INTO ft_access (user_id, kind, order_id, expires_at) VALUES (${o.user_id}, 'pago', ${o.id}, now() + make_interval(days => ${d}))
-        ON CONFLICT (user_id) DO UPDATE SET kind = 'pago', order_id = EXCLUDED.order_id, granted_at = now(),
-          expires_at = greatest(coalesce(ft_access.expires_at, now()), now()) + make_interval(days => ${d})
-        WHERE ft_access.kind NOT IN ('cortesia', 'antigo') OR ft_access.expires_at IS NOT NULL`;
-    }
+    if (done.length) await afterPaid(o.user_id, o.id, done[0].days || DAYS);
     return 'pago';
   }
   if (pg.status === 'refunded' || pg.status === 'charged_back') {
     // Estorno ou contestação: tira os dias que aquele pagamento deu.
     const undone = await sql`UPDATE ft_orders SET status = 'estornado' WHERE id = ${o.id} AND status = 'pago' RETURNING days`;
-    if (undone.length) await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${undone[0].days || DAYS}) WHERE user_id = ${o.user_id} AND kind = 'pago' AND expires_at IS NOT NULL`;
+    if (undone.length) await afterRefund(o.user_id, o.id, undone[0].days || DAYS);
     return 'estornado';
   }
   return o.status;
@@ -138,6 +144,7 @@ export async function checkOrders(uid, orderId) {
     const best = list.find(x => x.status === 'refunded' || x.status === 'charged_back') || list.find(x => x.status === 'approved');
     if (best) await applyPayment(best);
   }
+  await syncUserSubs(uid);
 }
 
 /** Assinatura do aviso (x-signature, HMAC-SHA256 do manifesto oficial). Sem segredo configurado, aceita:
@@ -150,4 +157,163 @@ export function signatureOk(xSig, xReqId, dataId, secret = process.env.MERCADOPA
   const man = `id:${String(dataId).toLowerCase()};${xReqId ? `request-id:${xReqId};` : ''}ts:${p.ts};`;
   const a = Buffer.from(createHmac('sha256', secret).update(man).digest('hex')), b = Buffer.from(p.v1);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+// ───────────────────────── dias de acesso, estorno e indicação ─────────────────────────
+
+/** Soma dias ao acesso pago (antes de vencer: a partir do vencimento; vencido: a partir de hoje).
+ *  Não mexe em cortesia nem conta antiga (que não vencem). */
+async function addDays(uid, days, orderId = null) {
+  await sql`INSERT INTO ft_access (user_id, kind, order_id, expires_at) VALUES (${uid}, 'pago', ${orderId}, now() + make_interval(days => ${days}))
+    ON CONFLICT (user_id) DO UPDATE SET kind = 'pago', order_id = coalesce(EXCLUDED.order_id, ft_access.order_id), granted_at = now(),
+      expires_at = greatest(coalesce(ft_access.expires_at, now()), now()) + make_interval(days => ${days})
+    WHERE ft_access.kind NOT IN ('cortesia', 'antigo') OR ft_access.expires_at IS NOT NULL`;
+}
+
+/** Pagamento aprovado pela primeira vez: libera os dias e recompensa quem indicou. */
+async function afterPaid(uid, orderId, days) {
+  await addDays(uid, days, orderId);
+  try { await rewardReferral(uid, orderId); } catch (e) { console.error('indicacao', e?.message); }
+}
+
+/** Estorno: tira os dias daquele pagamento e desfaz a recompensa de indicação ligada a ele. */
+async function afterRefund(uid, orderId, days) {
+  await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${days}) WHERE user_id = ${uid} AND kind = 'pago' AND expires_at IS NOT NULL`;
+  const r = await sql`UPDATE ft_referrals SET rewarded_at = NULL, order_id = NULL WHERE order_id = ${orderId}::uuid RETURNING referrer`;
+  if (r.length) await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${REF_DAYS}) WHERE user_id = ${r[0].referrer} AND kind = 'pago' AND expires_at IS NOT NULL`;
+}
+
+/** 1º pagamento de quem foi indicado: quem indicou ganha 30 dias (até 12 por ano). */
+async function rewardReferral(uid, orderId) {
+  const [r] = await sql`UPDATE ft_referrals SET rewarded_at = now(), order_id = ${orderId}::uuid WHERE referred = ${uid} AND rewarded_at IS NULL RETURNING referrer`;
+  if (!r) return;
+  const [c] = await sql`SELECT count(*)::int AS n FROM ft_referrals WHERE referrer = ${r.referrer} AND rewarded_at > now() - interval '365 days'`;
+  if (c.n > REF_MAX_YEAR) return;
+  await addDays(r.referrer, REF_DAYS);
+  const { notify } = await import('./notify.js');
+  await notify(r.referrer, 'indicacao', String(orderId), {
+    title: 'Você ganhou 30 dias no PersonalGym!',
+    body: 'Um amigo que você indicou ativou a conta. Somamos 30 dias ao seu acesso.',
+    url: '/#progresso', button: 'Ver minha conta',
+  }, { email: true });
+}
+
+// ───────────────────────── assinatura no cartão (Mercado Pago, preapproval) ─────────────────────────
+
+const maskEmail = e => { if (!e) return null; const [u, d] = String(e).split('@'); return d ? u.slice(0, 2) + '***@' + d : null; };
+
+/** Assinatura mais recente que ainda conta (pendente, ativa ou pausada). */
+export async function currentSub(uid) {
+  const [s] = await sql`SELECT * FROM ft_subs WHERE user_id = ${uid} AND status IN ('pendente', 'ativa', 'pausada')
+    ORDER BY (status = 'ativa') DESC, created_at DESC LIMIT 1`;
+  return s || null;
+}
+
+/** Cria a assinatura mensal no Mercado Pago e devolve o link onde a pessoa cadastra o cartão. */
+export async function createSubscription(uid, payerEmail, origin) {
+  const pf = await priceFor(uid);
+  // Pedidos de assinatura abandonados (nunca autorizados) são encerrados.
+  const old = await sql`UPDATE ft_subs SET status = 'cancelada', updated_at = now() WHERE user_id = ${uid} AND status = 'pendente' RETURNING mp_preapproval_id`;
+  for (const o of old) if (o.mp_preapproval_id) mp('/preapproval/' + o.mp_preapproval_id, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) }).catch(() => {});
+  const [s] = await sql`INSERT INTO ft_subs (user_id, amount_cents, payer_email) VALUES (${uid}, ${pf.price}, ${payerEmail}) RETURNING id`;
+  const pre = await mp('/preapproval', {
+    method: 'POST',
+    headers: { 'x-idempotency-key': 'sub-' + s.id },
+    body: JSON.stringify({
+      reason: pf.promoLeft ? `PersonalGym · mensalidade (${pf.promoLeft} ${pf.promoLeft === 1 ? 'mês' : 'meses'} a ${(pf.price / 100).toFixed(2).replace('.', ',')}, depois ${(pf.base / 100).toFixed(2).replace('.', ',')})` : 'PersonalGym · mensalidade',
+      external_reference: 'sub-' + s.id,
+      payer_email: payerEmail,
+      back_url: `${origin}/?assinatura=${s.id}`,
+      auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: pf.price / 100, currency_id: 'BRL' },
+      status: 'pending',
+    }),
+  });
+  await sql`UPDATE ft_subs SET mp_preapproval_id = ${String(pre.id)}, updated_at = now() WHERE id = ${s.id}`;
+  return pre.init_point;
+}
+
+/** Cancela a assinatura (no Mercado Pago e aqui). O acesso já pago continua até o vencimento. */
+export async function cancelSubscription(uid) {
+  const subs = await sql`SELECT * FROM ft_subs WHERE user_id = ${uid} AND status IN ('pendente', 'ativa', 'pausada')`;
+  for (const s of subs) {
+    if (s.mp_preapproval_id) await mp('/preapproval/' + s.mp_preapproval_id, { method: 'PUT', body: JSON.stringify({ status: 'cancelled' }) });
+    await sql`UPDATE ft_subs SET status = 'cancelada', updated_at = now() WHERE id = ${s.id}`;
+  }
+  return subs.length;
+}
+
+/** Pagamento de uma assinatura: confere e libera 30 dias (uma vez por pagamento), ou desfaz no estorno. */
+export async function applySubPayment(sub, pg) {
+  const pid = String(pg.id);
+  if (pg.status === 'approved') {
+    const cents = Math.round(Number(pg.transaction_amount) * 100);
+    const [base, promo] = await Promise.all([priceCents(), promoCfg()]);
+    if (pg.currency_id !== 'BRL' || ![sub.amount_cents, base, promo.price].includes(cents)) { console.warn('assinatura_valor', pid, cents); return 'divergente'; }
+    const ins = await sql`INSERT INTO ft_orders (user_id, status, price_cents, mp_pref_id, mp_payment_id, method, paid_at, days, sub_id)
+      VALUES (${sub.user_id}, 'pago', ${cents}, ${sub.mp_preapproval_id}, ${pid}, ${pg.payment_type_id || 'credit_card'}, now(), ${DAYS}, ${sub.id})
+      ON CONFLICT (mp_payment_id) WHERE mp_payment_id IS NOT NULL DO NOTHING RETURNING id`;
+    if (ins.length) {
+      await afterPaid(sub.user_id, ins[0].id, DAYS);
+      await adjustSubAmount(sub);
+    }
+    return 'pago';
+  }
+  if (pg.status === 'refunded' || pg.status === 'charged_back') {
+    const undone = await sql`UPDATE ft_orders SET status = 'estornado' WHERE mp_payment_id = ${pid} AND status = 'pago' RETURNING id, days`;
+    if (undone.length) await afterRefund(sub.user_id, undone[0].id, undone[0].days || DAYS);
+    return 'estornado';
+  }
+  return pg.status;
+}
+
+/** Fim da promoção (ou preço mudou): atualiza o valor das próximas cobranças da assinatura. */
+async function adjustSubAmount(sub) {
+  const pf = await priceFor(sub.user_id);
+  if (pf.price === sub.amount_cents || !sub.mp_preapproval_id) return;
+  try {
+    await mp('/preapproval/' + sub.mp_preapproval_id, { method: 'PUT', body: JSON.stringify({ auto_recurring: { transaction_amount: pf.price / 100, currency_id: 'BRL' } }) });
+    await sql`UPDATE ft_subs SET amount_cents = ${pf.price}, updated_at = now() WHERE id = ${sub.id}`;
+  } catch (e) { console.error('assinatura_valor_update', e?.message); }
+}
+
+/** Confere uma assinatura no Mercado Pago: situação, próxima cobrança e pagamentos já feitos. */
+export async function syncSub(sub) {
+  if (!sub || !sub.mp_preapproval_id) return sub;
+  const pre = await mp('/preapproval/' + sub.mp_preapproval_id);
+  const status = SUB_STATUS[pre.status] || sub.status;
+  const next = pre.next_payment_date ? new Date(pre.next_payment_date) : null;
+  await sql`UPDATE ft_subs SET status = ${status}, next_at = ${next}, checked_at = now(), updated_at = now() WHERE id = ${sub.id}`;
+  sub = { ...sub, status, next_at: next };
+  // Pagamentos da assinatura: pela referência externa e pelas cobranças autorizadas.
+  const seen = new Map();
+  try {
+    const r = await mp(`/v1/payments/search?external_reference=sub-${sub.id}&sort=date_created&criteria=desc&limit=50`);
+    for (const p of r.results || []) seen.set(String(p.id), p);
+  } catch (e) { console.warn('assinatura_busca', e?.message); }
+  try {
+    const r = await mp(`/authorized_payments/search?preapproval_id=${encodeURIComponent(sub.mp_preapproval_id)}&limit=50`);
+    for (const ap of r.results || []) {
+      const id = ap.payment && ap.payment.id;
+      if (id && !seen.has(String(id))) seen.set(String(id), await mp('/v1/payments/' + id));
+    }
+  } catch (e) { console.warn('assinatura_cobrancas', e?.message); }
+  for (const p of [...seen.values()].reverse()) await applySubPayment(sub, p);
+  return sub;
+}
+
+/** Confere as assinaturas de um usuário (sem repetir se conferiu há menos de `minAgeSec`). */
+export async function syncUserSubs(uid, minAgeSec = 0) {
+  const subs = await sql`SELECT * FROM ft_subs WHERE user_id = ${uid} AND status IN ('pendente', 'ativa', 'pausada')
+    AND (checked_at IS NULL OR checked_at < now() - make_interval(secs => ${minAgeSec}))`;
+  for (const s of subs) { try { await syncSub(s); } catch (e) { console.error('assinatura_sync', e?.message); } }
+}
+
+/** Aviso do Mercado Pago sobre assinatura (preapproval ou cobrança autorizada). */
+export async function confirmSubNotice(type, id) {
+  let preId = null;
+  if (type === 'subscription_preapproval') preId = String(id);
+  else if (type === 'subscription_authorized_payment') { const ap = await mp('/authorized_payments/' + encodeURIComponent(id)); preId = ap.preapproval_id; }
+  if (!preId) return null;
+  const [sub] = await sql`SELECT * FROM ft_subs WHERE mp_preapproval_id = ${String(preId)}`;
+  return sub ? syncSub(sub) : null;
 }

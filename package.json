@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
-    "jose": "^6.0.0"
+    "jose": "^6.0.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@neondatabase/auth": "0.6.0-beta",

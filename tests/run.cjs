@@ -208,6 +208,34 @@ async function page(b, opts = {}) {
       ok((await q.textContent('main')).includes('Sua mensalidade vence em 3 dias'), 'faltando 3 dias o app avisa e oferece renovar');
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('Assinatura no cartão, indique um amigo e lembrete de treino');
+    { const st = () => fetch(M + 'api/_mock').then(r => r.json());
+      const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagante5@teste.com', id: 'id-pag5', name: 'P5' })); });
+      await p.route('https://www.mercadopago.com.br/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>mp</h1>' }));
+      await p.goto(M + '?ref=ABC234'); await p.waitForSelector('[data-a=subgo]', { timeout: 8000 }); await p.waitForTimeout(400);
+      ok((await p.textContent('#landing')).includes('Renovação automática no cartão') && !!(await p.$('[data-a=paygo]')), 'tela de pagamento oferece cartão automático e pagamento avulso (Pix)');
+      ok((await st()).refClaims.some(c => c.code === 'ABC234' && c.email === 'pagante5@teste.com'), 'conta nova pelo link de indicação registra quem indicou');
+      await p.fill('#subemail', 'mp@teste.com'); await p.click('[data-a=subgo]'); await p.waitForURL(/subscriptions/, { timeout: 8000 });
+      ok((await st()).subs.includes('mp@teste.com'), 'assinatura abre o Mercado Pago com o e-mail informado');
+      const q = await page(b); await user(q, { email: 'assinante@teste.com', id: 'id-ass', name: 'Ass' }); await q.goto(M + '#progresso'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(800);
+      const side = await q.textContent('aside');
+      ok(side.includes('Renovação automática ativa') && side.includes('próxima cobrança'), 'assinante vê a renovação automática e a próxima cobrança');
+      ok(!(await q.textContent('main')).includes('Sua mensalidade vence'), 'assinante não recebe aviso de renovar');
+      await q.click('[data-a=subcancel]'); await q.click('[data-a=subcancel]'); await q.waitForTimeout(400);
+      ok((await st()).cancels === 1 && (await q.textContent('aside')).includes('Renovação automática cancelada'), 'cancelar pede confirmação e cancela');
+      ok((await q.inputValue('#reflink')).includes('ref=ABC234') && side.includes('2 amigos entraram'), 'link de indicação e resumo aparecem na conta');
+      await q.goto(M + '#plano'); await q.waitForTimeout(500);
+      ok((await q.textContent('main')).includes('Notificação nos dias de treino'), 'plano mostra a notificação nos dias de treino');
+      const pressed = await q.$$eval('[data-a=lembday]', e => e.map(x => x.getAttribute('aria-pressed') === 'true' ? 1 : 0).join(''));
+      ok(pressed === '0110110', 'dias sugeridos do lembrete seguem o plano (4×: seg, ter, qui, sex): ' + pressed);
+      await q.click('[data-a=lembday][data-d="6"]'); ok((await q.getAttribute('[data-a=lembday][data-d="6"]', 'aria-pressed')) === 'true', 'marcar sábado no lembrete');
+      let v = await axeScan(q); ok(!v.length, 'conta e plano com assinatura, indicação e notificação sem problemas de acessibilidade ' + v.join('; '));
+      const w = await page(b); await user(w, { email: 'vencendo2@teste.com', id: 'id-v2', name: 'V2' }); await w.goto(M + '#hoje'); await w.waitForSelector('main', { state: 'visible', timeout: 8000 }); await w.waitForTimeout(600);
+      ok((await w.textContent('main')).includes('Renovar sozinho no cartão'), 'aviso de vencimento oferece a renovação automática');
+      const a = await page(b); await user(a, { email: 'assinante2@teste.com', id: 'id-a2', name: 'A2' }); await a.goto(M + '?app=android#progresso'); await a.waitForSelector('main', { state: 'visible', timeout: 8000 }); await a.waitForTimeout(600);
+      ok(!(await a.textContent('aside')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#plano').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
+      ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

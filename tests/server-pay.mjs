@@ -1,0 +1,153 @@
+// Testes do servidor: assinatura no cartão, indicação, avisos e lembretes (Mercado Pago e Resend simulados).
+// Roda só na cópia ci-testes do banco (sem dados reais), como tests/server.mjs.
+import http from 'node:http';
+import { generateKeyPair, exportJWK, SignJWT } from 'jose';
+import { neon } from '@neondatabase/serverless';
+
+const DB = process.env.CI_DATABASE_URL;
+if (!DB) { console.log('CI_DATABASE_URL não definido: testes de pagamento do servidor pulados.'); process.exit(0); }
+if (!/ep-crimson-darkness/.test(DB)) { console.error('Por segurança, estes testes só rodam na cópia ci-testes.'); process.exit(1); }
+
+const ADMIN = 'aaaaaaaa-0000-4000-8000-000000000001', USER = 'aaaaaaaa-0000-4000-8000-000000000002', TEMP = 'aaaaaaaa-0000-4000-8000-000000000003';
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? '  ✓ ' : '  ✗ ') + msg); if (!cond) fails++; };
+
+const { publicKey, privateKey } = await generateKeyPair('EdDSA', { crv: 'Ed25519' });
+const jwk = { ...(await exportJWK(publicKey)), kid: 'ci', alg: 'EdDSA' };
+const srv = http.createServer((req, res) => {
+  if (req.url === '/jwks.json') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ keys: [jwk] })); }
+  res.writeHead(404); res.end();
+}).listen(8791);
+Object.assign(process.env, {
+  DATABASE_URL: DB, NEON_AUTH_JWKS_URL: 'http://localhost:8791/jwks.json', NEON_AUTH_BASE_URL: 'http://localhost:8791/auth',
+  MERCADOPAGO_ACCESS_TOKEN: 'TEST-token', RESEND_API_KEY: 're_teste', EMAIL_FROM: 'PersonalGym <avisos@teste.dev>', CRON_SECRET: 'segredo-cron',
+});
+delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.MERCADOPAGO_WEBHOOK_SECRET;
+
+// ── Mercado Pago e Resend falsos ──
+const MP = { pre: null, preStatus: 'pending', payments: [], puts: [], posts: [] }, EMAILS = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init = {}) => {
+  const u = new URL(typeof url === 'string' ? url : url.url), m = (init.method || 'GET').toUpperCase();
+  const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
+  if (u.host === 'api.resend.com') { EMAILS.push(JSON.parse(init.body)); return j({ id: 'em' + EMAILS.length }); }
+  if (u.host !== 'api.mercadopago.com') return realFetch(url, init);
+  const body = init.body ? JSON.parse(init.body) : null;
+  if (m === 'POST' && u.pathname === '/preapproval') { MP.posts.push(body); MP.pre = body; return j({ id: 'pre-' + MP.posts.length, init_point: 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=pre-' + MP.posts.length }); }
+  if (u.pathname.startsWith('/preapproval/')) { if (m === 'PUT') { MP.puts.push({ id: u.pathname.split('/')[2], ...body }); return j({}); } return j({ id: u.pathname.split('/')[2], status: MP.preStatus, next_payment_date: new Date(Date.now() + 30 * 864e5).toISOString() }); }
+  if (u.pathname === '/v1/payments/search') return j({ results: MP.payments.filter(p => p.external_reference === u.searchParams.get('external_reference')) });
+  if (u.pathname === '/authorized_payments/search') return j({ results: [] });
+  if (u.pathname.startsWith('/v1/payments/')) { const p = MP.payments.find(x => String(x.id) === u.pathname.split('/')[3]); return p ? j(p) : j({}, 404); }
+  return j({ message: 'not mocked ' + u.pathname }, 404);
+};
+
+const tok = (sub) => new SignJWT({}).setProtectedHeader({ alg: 'EdDSA', kid: 'ci' }).setSubject(sub).setIssuedAt().setExpirationTime('10m').sign(privateKey);
+const req = (path, { method = 'GET', token, body, headers = {} } = {}) => new Request('https://ci.test' + path, {
+  method, body: body ? JSON.stringify(body) : undefined, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}), ...headers },
+});
+const J = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
+
+const pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
+const sql = neon(DB);
+await sql`SELECT public.ft_ci_reset()`;
+await sql`INSERT INTO ft_settings (key, value) VALUES ('paywall', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`;
+const tA = await tok(ADMIN), tU = await tok(USER), tT = await tok(TEMP);
+const daysOf = async uid => { const [a] = await sql`SELECT extract(epoch FROM expires_at - now()) / 86400 AS d FROM ft_access WHERE user_id = ${uid}`; return a ? Number(a.d) : null; };
+const payment = (id, status = 'approved', amount = 9.99) => ({ id, status, currency_id: 'BRL', transaction_amount: amount, external_reference: 'sub-' + subId, payment_type_id: 'credit_card' });
+let subId;
+
+try {
+  console.log('Assinatura no cartão');
+  let r = await J(await pay.GET(req('/api/pay', { token: tU })));
+  ok(r.body.has === false && r.body.canSubscribe === true && r.body.price === 999, 'conta nova sem acesso pode assinar (preço promocional)');
+  r = await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'subscribe', email: 'MP@Teste.com' } })));
+  const [s] = await sql`SELECT * FROM ft_subs WHERE user_id = ${USER}`; subId = s && s.id;
+  ok(r.status === 200 && /preapproval_id=/.test(r.body.url), 'assinar devolve o link do Mercado Pago');
+  ok(s && s.status === 'pendente' && s.amount_cents === 999 && s.payer_email === 'mp@teste.com' && MP.pre.external_reference === 'sub-' + s.id && MP.pre.auto_recurring.transaction_amount === 9.99 && MP.pre.auto_recurring.frequency_type === 'months', 'assinatura guardada como pendente, R$ 9,99 por mês, com referência e e-mail do Mercado Pago');
+
+  console.log('Indique um amigo');
+  r = await J(await ref.GET(req('/api/ref', { token: tA })));
+  const code = r.body.code;
+  ok(/^[A-Z2-9]{6}$/.test(code) && r.body.link.endsWith('?ref=' + code), 'cada conta tem um código e link de indicação');
+  ok((await J(await ref.GET(req('/api/ref', { token: tA })))).body.code === code, 'o código não muda');
+  r = await J(await ref.POST(req('/api/ref', { method: 'POST', token: tU, body: { code } })));
+  ok(r.status === 200 && r.body.new === true, 'conta nova registra quem indicou');
+  r = await J(await ref.POST(req('/api/ref', { method: 'POST', token: tA, body: { code } })));
+  ok(r.status === 400 && r.body.error === 'self', 'não dá para indicar a si mesmo');
+  r = await J(await ref.POST(req('/api/ref', { method: 'POST', token: tT, body: { code: 'ZZZZZZ' } })));
+  ok(r.status === 404, 'código inexistente é recusado');
+
+  console.log('Cobranças da assinatura');
+  MP.preStatus = 'authorized'; MP.payments.push(payment(1001));
+  r = await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check', order: subId } })));
+  ok(r.body.has === true && r.body.kind === 'pago' && r.body.sub.status === 'ativa' && r.body.days >= 29 && r.body.days <= 31, '1ª cobrança aprovada libera 30 dias e a assinatura fica ativa');
+  ok(r.body.canRenew === false && r.body.canSubscribe === false, 'com assinatura ativa não oferece renovar nem assinar de novo');
+  const ad = await daysOf(ADMIN);
+  ok(ad > 29 && ad < 31, 'quem indicou ganhou 30 dias');
+  ok(EMAILS.some(e => e.to[0] === 'admin@ci.test' && /30 dias/.test(e.subject)), 'quem indicou recebe e-mail avisando');
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check' } })));
+  let [c] = await sql`SELECT count(*)::int AS n FROM ft_orders WHERE user_id = ${USER} AND status = 'pago' AND sub_id IS NOT NULL`;
+  ok(c.n === 1, 'conferir de novo não soma dias duas vezes');
+  MP.payments.push(payment(1002), payment(1003));
+  await J(await hook.POST(req('/api/mpwebhook', { method: 'POST', body: { type: 'subscription_preapproval', data: { id: s.mp_preapproval_id } } })));
+  [c] = await sql`SELECT count(*)::int AS n FROM ft_orders WHERE user_id = ${USER} AND status = 'pago'`;
+  const ud = await daysOf(USER);
+  ok(c.n === 3 && ud > 89 && ud < 91, 'aviso do Mercado Pago (webhook) confere as cobranças: 3 meses = 90 dias');
+  const [s2] = await sql`SELECT amount_cents FROM ft_subs WHERE id = ${subId}`;
+  ok(MP.puts.some(p => p.auto_recurring && p.auto_recurring.transaction_amount === 15) && s2.amount_cents === 1500, 'depois das 3 mensalidades promocionais a assinatura passa para R$ 15,00');
+  MP.payments.push(payment(1004, 'approved', 1.00));
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check' } })));
+  [c] = await sql`SELECT count(*)::int AS n FROM ft_orders WHERE user_id = ${USER} AND status = 'pago'`;
+  ok(c.n === 3, 'cobrança com valor diferente do combinado não libera acesso');
+  MP.payments[0].status = 'refunded';
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check' } })));
+  const ud2 = await daysOf(USER), ad2 = await daysOf(ADMIN);
+  const [rr] = await sql`SELECT rewarded_at FROM ft_referrals WHERE referred = ${USER}`;
+  ok(ud2 > 59 && ud2 < 61, 'estorno de uma cobrança tira os 30 dias dela');
+  ok(ad2 < 1 && rr.rewarded_at === null, 'estorno do 1º pagamento do amigo desfaz os 30 dias de quem indicou');
+
+  console.log('Tolerância e cancelamento');
+  await sql`UPDATE ft_access SET expires_at = now() - interval '1 day' WHERE user_id = ${USER}`;
+  r = await J(await pay.GET(req('/api/pay', { token: tU })));
+  ok(r.body.has === true, 'assinatura ativa: 1 dia depois do vencimento ainda entra (cobrança em processamento)');
+  await sql`UPDATE ft_access SET expires_at = now() - interval '4 days' WHERE user_id = ${USER}`;
+  r = await J(await pay.GET(req('/api/pay', { token: tU })));
+  ok(r.body.has === false, 'passada a tolerância de 3 dias, bloqueia');
+  await sql`UPDATE ft_access SET expires_at = now() + interval '10 days' WHERE user_id = ${USER}`;
+  r = await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'cancelsub' } })));
+  const [s3] = await sql`SELECT status FROM ft_subs WHERE id = ${subId}`;
+  ok(r.status === 200 && s3.status === 'cancelada' && MP.puts.some(p => p.status === 'cancelled') && r.body.has === true, 'cancelar encerra a assinatura no Mercado Pago e mantém o acesso já pago');
+  ok(r.body.canSubscribe === true && r.body.canRenew === false, 'depois de cancelar pode assinar de novo; renovar avulso só perto do vencimento');
+
+  console.log('Notificações e lembretes');
+  r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));
+  const [pr] = await sql`SELECT days, enabled FROM ft_reminders WHERE user_id = ${TEMP}`;
+  ok(r.status === 200 && pr.enabled && pr.days.join() === '1,3,5', 'aparelho inscrito e dias do lembrete salvos (dias inválidos ignorados)');
+  r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'http://inseguro/abc', keys: { p256dh: 'k', auth: 'a' } } } })));
+  ok(r.status === 400, 'endereço de notificação inválido é recusado');
+  r = await J(await push.GET(req('/api/push', { token: tT })));
+  ok(r.body.devices === 1 && r.body.days.join() === '1,3,5', 'situação do lembrete volta para o app');
+
+  console.log('Tarefas diárias (cron)');
+  r = await J(await cron.GET(req('/api/cron')));
+  ok(r.status === 401, 'cron sem a chave é recusado');
+  await sql`INSERT INTO ft_access (user_id, kind, expires_at) VALUES (${TEMP}, 'pago', now() + interval '2 days 6 hours') ON CONFLICT (user_id) DO UPDATE SET kind = 'pago', expires_at = EXCLUDED.expires_at`;
+  const before = EMAILS.length;
+  r = await J(await cron.GET(req('/api/cron', { headers: { authorization: 'Bearer segredo-cron' } })));
+  ok(r.status === 200 && r.body.vencimentos >= 1 && EMAILS.slice(before).some(e => e.to[0] === 'temp@ci.test' && /vence/.test(e.subject)), 'avisa por e-mail quem vence em 2–3 dias');
+  const n2 = EMAILS.length;
+  await J(await cron.GET(req('/api/cron', { headers: { authorization: 'Bearer segredo-cron' } })));
+  ok(EMAILS.length === n2, 'o mesmo aviso não é mandado duas vezes');
+  ok(typeof r.body.lembretes === 'number' && typeof r.body.assinaturas === 'number', 'cron confere assinaturas e lembretes sem erro');
+
+  console.log('Exclusão de conta com assinatura');
+  await sql`INSERT INTO ft_subs (user_id, mp_preapproval_id, status, amount_cents) VALUES (${TEMP}, 'pre-del', 'ativa', 1500)`;
+  r = await J(await account.POST(req('/api/account', { method: 'POST', token: tT, body: { action: 'delete', confirm: 'EXCLUIR' } })));
+  const [pu] = await sql`SELECT count(*)::int AS n FROM ft_push WHERE user_id = ${TEMP}`;
+  ok(r.status === 200 && MP.puts.some(p => p.id === 'pre-del' && p.status === 'cancelled') && pu.n === 0, 'excluir conta cancela a assinatura no Mercado Pago antes e apaga as inscrições de notificação');
+} catch (e) { console.error(e); fails++; }
+
+await sql`SELECT public.ft_ci_reset()`;
+srv.close();
+console.log(fails ? `\n${fails} falha(s)` : '\nPagamentos do servidor: tudo certo');
+process.exit(fails ? 1 : 0);

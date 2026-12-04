@@ -25,4 +25,4 @@ jobs:
       - name: Testes do servidor (cópia do banco sem dados reais)
         env:
           CI_DATABASE_URL: ${{ secrets.CI_DATABASE_URL }}
-        run: node tests/server.mjs
+        run: node tests/server.mjs && node tests/server-pay.mjs

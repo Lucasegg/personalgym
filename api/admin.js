@@ -16,9 +16,11 @@ async function getHandler(req) {
       (SELECT count(*) FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted)::int AS logs,
       (SELECT max(l.body->>'date') FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted) AS last,
       (SELECT max(s."updatedAt") FROM neon_auth.session s WHERE s."userId" = u.id) AS seen,
-      a.kind AS access, a.granted_at AS access_at, a.note AS access_note, a.expires_at AS access_until
+      a.kind AS access, a.granted_at AS access_at, a.note AS access_note, a.expires_at AS access_until,
+      (SELECT s.status FROM ft_subs s WHERE s.user_id = u.id::text ORDER BY (s.status = 'ativa') DESC, s.created_at DESC LIMIT 1) AS sub,
+      (SELECT count(*) FROM ft_referrals r WHERE r.referrer = u.id::text AND r.rewarded_at IS NOT NULL)::int AS refs
     FROM neon_auth."user" u LEFT JOIN ft_access a ON a.user_id = u.id::text ORDER BY u."createdAt"`;
-  const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, u.email
+  const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, (o.sub_id IS NOT NULL) AS sub, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
   const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
   return json({ me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
