@@ -9,6 +9,7 @@ export const DEFAULT_PRICE = 1500; // R$ 15,00 por mês
 export const DAYS = 30;            // cada pagamento libera 30 dias (mensalidade)
 export const RENEW_DAYS = 7;       // dá para renovar a partir de 7 dias antes de vencer
 export const DEFAULT_PROMO = { price: 999, months: 3 }; // promoção: as 3 primeiras mensalidades a R$ 9,99
+export const DEFAULT_TRIAL = 7;   // teste grátis: dias para conta nova (0 = sem teste)
 export const GRACE_DAYS = 3;       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
 export const REF_DAYS = 30;        // indicação: dias ganhos por amigo que pagou a 1ª mensalidade
 export const REF_MAX_YEAR = 12;    // limite de recompensas por indicação em 12 meses
@@ -29,6 +30,20 @@ export async function promoCfg() {
   return { price: Number.isInteger(p) && p >= 100 ? p : DEFAULT_PROMO.price, months: Number.isInteger(m) && m >= 0 && m <= 24 ? m : DEFAULT_PROMO.months };
 }
 
+/** Dias de teste grátis para contas novas (configurável no painel). */
+export async function trialDays() { const d = Number(await getSetting('trial_days', DEFAULT_TRIAL)); return Number.isInteger(d) && d >= 0 && d <= 30 ? d : DEFAULT_TRIAL; }
+
+/** Conta nova (sem acesso registrado e sem nenhum pagamento): começa o teste grátis uma única vez. */
+async function startTrial(uid) {
+  const days = await trialDays();
+  if (!days || await isAdmin(uid)) return null;
+  const [o] = await sql`SELECT 1 FROM ft_orders WHERE user_id = ${uid} AND status IN ('pago', 'estornado') LIMIT 1`;
+  if (o) return null;
+  const [a] = await sql`INSERT INTO ft_access (user_id, kind, note, expires_at) VALUES (${uid}, 'teste', 'teste grátis', now() + make_interval(days => ${days}))
+    ON CONFLICT (user_id) DO NOTHING RETURNING kind, expires_at`;
+  return a || null;
+}
+
 /** Preço da próxima mensalidade do usuário: promocional enquanto ele tiver menos de N pagamentos aprovados. */
 export async function priceFor(uid) {
   const [base, promo] = await Promise.all([priceCents(), promoCfg()]);
@@ -42,9 +57,10 @@ export async function priceFor(uid) {
  *  Mensalidade: acesso "pago" vale até expires; cortesia e conta antiga não vencem; admin sempre entra. */
 export async function accessOf(uid) {
   const [on, pf] = await Promise.all([paywallOn(), priceFor(uid)]);
-  const out = { paywall: on, price: pf.price, base: pf.base, promo: pf.promo, promoLeft: pf.promoLeft, paidCount: pf.paid, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
+  const out = { trial: await trialDays(), paywall: on, price: pf.price, base: pf.base, promo: pf.promo, promoLeft: pf.promoLeft, paidCount: pf.paid, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
   if (!uid) return { ...out, has: false };
-  const [[a], sub] = await Promise.all([sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`, currentSub(uid)]);
+  let [[a], sub] = await Promise.all([sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`, currentSub(uid)]);
+  if (!a && on) a = await startTrial(uid);
   if (a) {
     out.kind = a.kind;
     if (a.expires_at) { out.expires = new Date(a.expires_at).toISOString(); out.days = Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5); }
@@ -54,8 +70,8 @@ export async function accessOf(uid) {
   // Assinatura ativa: alguns dias de tolerância depois do vencimento, enquanto o cartão é cobrado.
   const limit = a && a.expires_at ? new Date(a.expires_at).getTime() + (subOn ? GRACE_DAYS * 864e5 : 0) : 0;
   const valid = !!a && (!a.expires_at || limit > Date.now());
-  out.canRenew = on && !subOn && (!valid || (a.kind === 'pago' && out.days <= RENEW_DAYS));
-  out.canSubscribe = on && !subOn && (!a || a.kind === 'pago' || !valid);
+  out.canRenew = on && !subOn && (!valid || ((a.kind === 'pago' || a.kind === 'teste') && out.days <= RENEW_DAYS));
+  out.canSubscribe = on && !subOn && (!a || a.kind === 'pago' || a.kind === 'teste' || !valid);
   if (!on || valid) return out;
   if (await isAdmin(uid)) { out.kind = 'admin'; out.canRenew = false; return out; }
   return { ...out, has: false };

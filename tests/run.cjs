@@ -236,6 +236,21 @@ async function page(b, opts = {}) {
       ok(!(await a.textContent('aside')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#plano').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
       ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
 
+    console.log('Teste grátis e painel de vendas');
+    { const p = await page(b); await p.goto(M); await p.waitForSelector('#preco', { timeout: 8000 });
+      ok((await p.textContent('.hero')).includes('Começar 7 dias grátis') && (await p.textContent('#preco')).includes('7 dias grátis'), 'tela inicial oferece 7 dias grátis');
+      const q = await page(b); await user(q, { email: 'testando@teste.com', id: 'id-tst', name: 'T' }); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(600);
+      ok((await q.textContent('main')).includes('Teste grátis: faltam 5 dias'), 'durante o teste o app mostra quantos dias faltam e oferece ativar');
+      const w = await page(b); await w.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagantet@teste.com', id: 'id-pt', name: 'PT' })); });
+      await w.goto(M); await w.waitForSelector('[data-a=paygo]', { timeout: 8000 });
+      ok((await w.textContent('#landing')).includes('Seu teste grátis terminou'), 'teste vencido leva à tela de ativação');
+      const a = await page(b); await user(a); await a.goto(M + '#admin'); await a.waitForSelector('.stats', { timeout: 8000 });
+      const t = await a.textContent('.stats');
+      ok(t.includes('R$ 29,97') && t.includes('no cartão automático') && t.includes('40%'), 'painel mostra recebido no mês, assinantes e conversão do teste');
+      ok((await a.textContent('#view')).includes('ana@teste.com · ') && !!(await a.$('#admtrial')), 'painel lista quem vence em 7 dias e permite configurar o teste grátis');
+      const v = await axeScan(a); ok(!v.length, 'painel de vendas sem problemas de acessibilidade ' + v.join('; '));
+      ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

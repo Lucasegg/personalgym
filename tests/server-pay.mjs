@@ -47,10 +47,11 @@ const req = (path, { method = 'GET', token, body, headers = {} } = {}) => new Re
 });
 const J = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
 
-const pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
+const admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
 const sql = neon(DB);
 await sql`SELECT public.ft_ci_reset()`;
 await sql`INSERT INTO ft_settings (key, value) VALUES ('paywall', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`;
+await sql`INSERT INTO ft_settings (key, value) VALUES ('trial_days', '0') ON CONFLICT (key) DO UPDATE SET value = '0'`; // fluxo sem teste primeiro
 const tA = await tok(ADMIN), tU = await tok(USER), tT = await tok(TEMP);
 const daysOf = async uid => { const [a] = await sql`SELECT extract(epoch FROM expires_at - now()) / 86400 AS d FROM ft_access WHERE user_id = ${uid}`; return a ? Number(a.d) : null; };
 const payment = (id, status = 'approved', amount = 9.99) => ({ id, status, currency_id: 'BRL', transaction_amount: amount, external_reference: 'sub-' + subId, payment_type_id: 'credit_card' });
@@ -119,6 +120,20 @@ try {
   ok(r.status === 200 && s3.status === 'cancelada' && MP.puts.some(p => p.status === 'cancelled') && r.body.has === true, 'cancelar encerra a assinatura no Mercado Pago e mantém o acesso já pago');
   ok(r.body.canSubscribe === true && r.body.canRenew === false, 'depois de cancelar pode assinar de novo; renovar avulso só perto do vencimento');
 
+  console.log('Teste grátis');
+  r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'trial', days: 7 } })));
+  ok(r.status === 200, 'admin liga o teste grátis de 7 dias');
+  r = await J(await pay.GET(req('/api/pay', { token: tT })));
+  ok(r.body.has === true && r.body.kind === 'teste' && r.body.days === 7 && r.body.canSubscribe === true && r.body.canRenew === true, 'conta nova entra direto no teste grátis de 7 dias e pode ativar durante o teste');
+  await sql`UPDATE ft_access SET expires_at = now() - interval '1 hour' WHERE user_id = ${TEMP}`;
+  r = await J(await pay.GET(req('/api/pay', { token: tT })));
+  ok(r.body.has === false && r.body.kind === 'teste', 'terminado o teste, a conta fica bloqueada (não ganha outro teste)');
+  r = await J(await pay.GET(req('/api/pay', { token: tA })));
+  ok(r.body.kind !== 'teste', 'admin não entra em teste');
+  r = await J(await admin.GET(req('/api/admin', { token: tA })));
+  ok(r.status === 200 && r.body.stats && typeof r.body.stats.mes === 'number' && r.body.stats.cartao === 0 && r.body.stats.refEntraram === 1 && r.body.trial === 7 && Array.isArray(r.body.stats.meses), 'painel recebe os números de vendas, assinantes e indicações');
+  ok(r.body.stats.mes === 999 * 2 && r.body.stats.meses[0].n === 2, 'recebido no mês soma as cobranças pagas (sem as estornadas)');
+
   console.log('Notificações e lembretes');
   r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));
   const [pr] = await sql`SELECT days, enabled FROM ft_reminders WHERE user_id = ${TEMP}`;
@@ -131,10 +146,10 @@ try {
   console.log('Tarefas diárias (cron)');
   r = await J(await cron.GET(req('/api/cron')));
   ok(r.status === 401, 'cron sem a chave é recusado');
-  await sql`INSERT INTO ft_access (user_id, kind, expires_at) VALUES (${TEMP}, 'pago', now() + interval '2 days 6 hours') ON CONFLICT (user_id) DO UPDATE SET kind = 'pago', expires_at = EXCLUDED.expires_at`;
+  await sql`UPDATE ft_access SET expires_at = now() + interval '2 days 6 hours' WHERE user_id = ${TEMP}`;
   const before = EMAILS.length;
   r = await J(await cron.GET(req('/api/cron', { headers: { authorization: 'Bearer segredo-cron' } })));
-  ok(r.status === 200 && r.body.vencimentos >= 1 && EMAILS.slice(before).some(e => e.to[0] === 'temp@ci.test' && /vence/.test(e.subject)), 'avisa por e-mail quem vence em 2–3 dias');
+  ok(r.status === 200 && r.body.vencimentos >= 1 && EMAILS.slice(before).some(e => e.to[0] === 'temp@ci.test' && /teste grátis termina/.test(e.subject)), 'avisa por e-mail quando o teste grátis está terminando');
   const n2 = EMAILS.length;
   await J(await cron.GET(req('/api/cron', { headers: { authorization: 'Bearer segredo-cron' } })));
   ok(EMAILS.length === n2, 'o mesmo aviso não é mandado duas vezes');

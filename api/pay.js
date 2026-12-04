@@ -8,7 +8,7 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 /** GET: situação do usuário logado. Sem login: só preço e promoção para a tela inicial. */
 async function getHandler(req) {
   const uid = await userId(req);
-  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period }); }
+  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial }); }
   if (mpReady()) { try { await syncUserSubs(uid, 600); } catch (e) { console.error('sync_assinatura', e?.message); } }
   return json(await accessOf(uid));
 }
