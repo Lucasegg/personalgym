@@ -218,14 +218,15 @@ async function page(b, opts = {}) {
       await p.fill('#subemail', 'mp@teste.com'); await p.click('[data-a=subgo]'); await p.waitForURL(/subscriptions/, { timeout: 8000 });
       ok((await st()).subs.includes('mp@teste.com'), 'assinatura abre o Mercado Pago com o e-mail informado');
       const q = await page(b); await user(q, { email: 'assinante@teste.com', id: 'id-ass', name: 'Ass' }); await q.goto(M + '#conta'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(800);
-      await q.waitForSelector('#reflink', { timeout: 8000 }); const side = await q.textContent('#view');
+      await q.waitForSelector('#subemail, [data-a=subcancel]', { timeout: 8000 }); const side = await q.textContent('#view');
       ok(side.includes('Renovação automática ativa') && side.includes('próxima cobrança'), 'assinante vê a renovação automática e a próxima cobrança');
       ok(!(await q.textContent('main')).includes('Sua mensalidade vence'), 'assinante não recebe aviso de renovar');
       await q.click('[data-a=subcancel]'); await q.click('[data-a=subcancel]'); await q.waitForTimeout(400);
       ok((await st()).cancels === 1 && (await q.textContent('#view')).includes('Renovação automática cancelada'), 'cancelar pede confirmação e cancela');
-      ok((await q.inputValue('#reflink')).includes('ref=ABC234') && side.includes('2 amigos entraram'), 'link de indicação e resumo aparecem na conta');
-      await q.goto(M + '#plano'); await q.waitForTimeout(500);
-      ok((await q.textContent('main')).includes('Notificação nos dias de treino'), 'plano mostra a notificação nos dias de treino');
+      await q.goto(M + '#indique'); await q.waitForSelector('#reflink', { timeout: 8000 });
+      ok((await q.inputValue('#reflink')).includes('ref=ABC234') && (await q.textContent('#view')).includes('2 amigos entraram') && (await q.textContent('#view')).includes('Regras'), 'página Indique e ganhe tem o link, o resumo e as regras');
+      await q.goto(M + '#conta'); await q.waitForTimeout(500);
+      ok((await q.textContent('main')).includes('Notificação nos dias de treino'), 'configurações mostram a notificação nos dias de treino');
       const pressed = await q.$$eval('[data-a=lembday]', e => e.map(x => x.getAttribute('aria-pressed') === 'true' ? 1 : 0).join(''));
       ok(pressed === '0110110', 'dias sugeridos do lembrete seguem o plano (4×: seg, ter, qui, sex): ' + pressed);
       await q.click('[data-a=lembday][data-d="6"]'); ok((await q.getAttribute('[data-a=lembday][data-d="6"]', 'aria-pressed')) === 'true', 'marcar sábado no lembrete');
@@ -233,7 +234,7 @@ async function page(b, opts = {}) {
       const w = await page(b); await user(w, { email: 'vencendo2@teste.com', id: 'id-v2', name: 'V2' }); await w.goto(M + '#hoje'); await w.waitForSelector('main', { state: 'visible', timeout: 8000 }); await w.waitForTimeout(600);
       ok((await w.textContent('main')).includes('Renovar sozinho no cartão'), 'aviso de vencimento oferece a renovação automática');
       const a = await page(b); await user(a, { email: 'assinante2@teste.com', id: 'id-a2', name: 'A2' }); await a.goto(M + '?app=android#conta'); await a.waitForSelector('main', { state: 'visible', timeout: 8000 }); await a.waitForTimeout(600);
-      ok(!(await a.textContent('#view')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#plano').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
+      ok(!(await a.textContent('#view')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#conta').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
       ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
 
     console.log('Teste grátis e painel de vendas');
@@ -426,12 +427,17 @@ async function page(b, opts = {}) {
       ok(true, 'treino de hoje mostra o destaque "Ganhe 30 dias grátis"');
       await q.click('[data-a=refhide]'); await q.waitForTimeout(150); ok(!(await q.$('.refpromo')), '"Agora não" esconde o destaque');
       await q.click('.acct summary'); const menu = await q.textContent('.acct .menu');
-      ok(menu.includes('Indique e ganhe 30 dias') && menu.includes('Configurações da conta'), 'menu do nome tem "Indique e ganhe" e "Configurações da conta"');
-      await q.click('.acct .menu a[href="#conta"]:not(.refcta)'); await q.waitForSelector('.contagrid', { timeout: 8000 }); await q.waitForSelector('#reflink');
+      ok(menu.includes('Indique e ganhe 30 dias') && menu.includes('Configurações'), 'menu do nome tem "Indique e ganhe" e "Configurações"');
+      await q.click('.acct .menu a[href="#conta"]'); await q.waitForSelector('.contagrid', { timeout: 8000 });
       const t = await q.textContent('#view');
-      ok(t.includes('Indique e ganhe') && t.includes('Sincronizar agora') && t.includes('Aparência') && t.includes('Baixar backup') && t.includes('Excluir minha conta'), 'configurações reúnem indicação, conta, tema, backup e exclusão');
+      ok(!(await q.$('.acct[open]')) && t.includes('Sincronizar agora') && t.includes('Notificação nos dias de treino') && t.includes('Aparência') && t.includes('Baixar backup') && t.includes('Excluir minha conta') && t.includes('Perguntas frequentes') && !t.includes('Seu link de indicação'), 'Configurações: conta, mensalidade, notificações, aparência, dados e ajuda (menu fecha ao clicar)');
+      await q.click('.acct summary'); await q.click('.acct .menu a[href="#conta"]'); await q.waitForTimeout(200);
+      ok(!(await q.$('.acct[open]')) && await q.$('.contagrid'), 'clicar em Configurações estando nela também responde (fecha o menu)');
+      await q.click('.acct summary'); await q.click('.acct .menu a[href="#indique"]'); await q.waitForSelector('#reflink', { timeout: 8000 });
+      const ti = await q.textContent('#view');
+      ok(ti.includes('Como funciona') && ti.includes('Regras') && !ti.includes('Baixar backup') && !ti.includes('Excluir minha conta'), 'Indique e ganhe: só o link, como funciona e as regras');
       await q.goto(M + '#progresso'); await q.waitForTimeout(300);
-      ok(!(await q.textContent('#view')).includes('Excluir minha conta') && (await q.textContent('#view')).includes('Configurações da conta'), 'Progresso fica mais limpo, com atalho para as configurações');
+      ok(!(await q.textContent('#view')).includes('Excluir minha conta') && (await q.textContent('#view')).includes('Configurações'), 'Progresso fica mais limpo, com atalho para as configurações');
       const v = await axeScan(q); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
       ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
