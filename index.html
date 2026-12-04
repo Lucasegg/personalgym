@@ -237,7 +237,7 @@ li.editing{border:1px solid var(--line);border-radius:14px;padding:12px!importan
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.chip{min-width:44px;padding:6px 8px}
-.gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.auto{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}
+.gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.obj{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}.gc .gca{display:grid;place-items:center;width:100%;height:100%;font:700 13px Inter,sans-serif;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.6)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.stat b{font:700 26px/1.1 'Barlow Condensed',sans-serif}.stat span{font-size:13px;font-weight:600}.stat small{font-size:12px;color:var(--mute)}
 .mtab{width:100%;border-collapse:collapse;margin-top:10px}.mtab th,.mtab td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}.mtab td:not(:first-child),.mtab th:not(:first-child){text-align:right}
 .subbox{border:1.5px solid var(--red);border-radius:14px;padding:14px;background:color-mix(in srgb,var(--red) 5%,var(--card))}
@@ -469,15 +469,22 @@ const cr=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,
 /** Mistura a cor h com t na proporção k (0–1). */
 const mixc=(h,t,k)=>'#'+hx(h).map((v,i)=>Math.round(v+(hx(t)[i]-v)*k).toString(16).padStart(2,'0')).join('');
 /** Monta as cores do app a partir da cor da academia, garantindo contraste legível no tema claro ou escuro. */
-function gymTheme(c,dark){const bgs=dark?['#1a1d23','#101216']:['#ffffff','#f1f3f6'],to=dark?'#ffffff':'#000000';let t=c;for(let k=.05;k<=1&&!bgs.every(b=>cr(t,b)>=4.6);k+=.05)t=mixc(c,to,k);let a=c;if(dark)for(let k=.05;k<=1&&cr(a,bgs[0])<3;k+=.05)a=mixc(c,'#ffffff',k);return{acc:a,acct:t,dk:cr('#121212',a)>cr('#ffffff',a)}}
-/** Cor escolhida para a academia de hoje (ou nenhuma). */
-const gymCol=()=>S.gymCol&&S.gym&&S.gymCol[S.gym]||null;
+function gymTheme(c,dark){const bgs=dark?['#1a1d23','#101216']:['#ffffff','#f1f3f6'],to=dark?'#ffffff':'#000000';let t=c;for(let k=.05;k<=1&&!bgs.every(b=>cr(t,b)>=4.6);k+=.05)t=mixc(c,to,k);let a=c;if(dark)for(let k=.05;k<=1&&cr(a,bgs[0])<3;k+=.05)a=mixc(c,'#ffffff',k);for(let i=0;i<20&&cr('#ffffff',a)<4.5&&cr('#121212',a)<4.5;i++)a=mixc(a,dark?'#ffffff':'#000000',.06);return{acc:a,acct:t,dk:cr('#121212',a)>cr('#ffffff',a)}}
+// Redes conhecidas: cor principal da marca (só a cor, sem logotipo). As demais academias ganham uma cor
+// fixa calculada pelo nome, então cada uma tem a sua automaticamente. O usuário pode trocar quando quiser.
+const GMARCA=[[/smart ?fit/,'#ffb612'],[/bio ?ritmo/,'#d7192d'],[/blue ?fit/,'#0057b8']];
+const gnorm=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+/** Cor automática da academia: da marca, se for uma rede conhecida; senão, uma cor da paleta escolhida pelo nome. */
+function gymAuto(n){const k=gnorm(n);const m=GMARCA.find(([r])=>r.test(k));if(m)return m[1];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return GCOR[h%GCOR.length][0]}
+/** Cor em uso na academia de hoje: escolhida pelo usuário, 'obj' (cor do objetivo) ou automática. */
+const gymCol=()=>{if(!S.gym)return null;const v=S.gymCol&&S.gymCol[S.gym];return v==='obj'?null:v||gymAuto(S.gym)};
 /** Cores em uso: da academia de hoje, se escolhida; senão, do objetivo. */
 function accTheme(){const g=G[S.perfil.obj],c=gymCol();if(!c||!/^#[0-9a-f]{6}$/i.test(c))return{acc:g.c,acct:g.t,dk:!!g.dk};return gymTheme(c,getTheme()==='dark')}
 /** Botões principais com texto escuro (cor clara)? */
 const accDk=()=>accTheme().dk;
 /** Seletor da cor do app para a academia de hoje. */
-function gymColHTML(){if(!S.gym)return '';const c=gymCol();return `<div class="gcor" role="group" aria-label="Cor do app na academia ${esc(S.gym)}"><span class="small muted">Cor do app nesta academia:</span><button class="gc auto" data-a="gymcol" data-c="" aria-pressed="${!c}" title="Cor do objetivo"><span class="sr-only">Cor do objetivo</span></button>${GCOR.map(([h,n])=>`<button class="gc" data-a="gymcol" data-c="${h}" aria-pressed="${c===h}" style="--c:${h}" title="${n}"><span class="sr-only">${n}</span></button>`).join('')}</div>`}
+function gymColHTML(){if(!S.gym)return '';const v=S.gymCol&&S.gymCol[S.gym],auto=!v,au=gymAuto(S.gym);
+ return `<div class="gcor" role="group" aria-label="Cor do app na academia ${esc(S.gym)}"><span class="small muted">Cor do app nesta academia: <b>${auto?'automática':v==='obj'?'do objetivo':'escolhida por você'}</b>${auto?' (muda sozinha quando você troca de academia)':''}</span><button class="gc" data-a="gymcol" data-c="" aria-pressed="${auto}" style="--c:${au}" title="Automática"><span class="gca" aria-hidden="true">A</span><span class="sr-only">Automática</span></button><button class="gc obj" data-a="gymcol" data-c="obj" aria-pressed="${v==='obj'}" title="Cor do objetivo"><span class="sr-only">Cor do objetivo</span></button>${GCOR.map(([h,n])=>`<button class="gc" data-a="gymcol" data-c="${h}" aria-pressed="${v===h}" style="--c:${h}" title="${n}"><span class="sr-only">${n}</span></button>`).join('')}</div>`}
 const norm=st=>{const d=defaults();const o=Object.assign(d,st||{});o.perfil=Object.assign(defaults().perfil,o.perfil||{});if(!Array.isArray(o.aval))o.aval=[];if(Array.isArray(o.pesos)&&o.pesos.length&&!o.aval.length){o.aval=o.pesos.map(x=>({d:x.d,peso:+x.kg||null,cintura:x.cintura||null}))}return o};
 {const c=lsGet('ft-state');if(c)S=norm(c);LOGS=lsGet('ft-logs')||[];draft=lsGet('ft-draft');}
 

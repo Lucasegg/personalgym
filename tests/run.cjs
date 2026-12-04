@@ -254,6 +254,7 @@ async function page(b, opts = {}) {
     console.log('Cor do app por academia');
     { const p = await page(b); await user(p, { email: 'cores@teste.com', id: 'id-cor', name: 'Cor' }); await p.goto(M + '#hoje'); await p.waitForSelector('[data-a=gymcol]', { timeout: 8000 });
       const acc0 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
+      ok(/^#[0-9a-f]{6}$/.test(acc0), 'academia já começa com cor automática: ' + acc0);
       await p.click('[data-a=gymcol][data-c="#7048e8"]'); await p.waitForTimeout(200);
       const acc1 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
       ok(acc0 !== acc1 && acc1 === '#7048e8', 'escolher roxo para a academia muda as cores do app');
@@ -261,8 +262,15 @@ async function page(b, opts = {}) {
       for (const c of ['#f2b705', '#74b816', '#e8590c']) { await p.click(`[data-a=gymcol][data-c="${c}"]`); await p.waitForTimeout(150); const v = await axeScan(p); ok(!v.length, 'contraste legível com a cor ' + c + ' ' + v.join('; ')); }
       await p.evaluate(() => { localStorage.setItem('ft-theme', 'dark'); }); await p.reload(); await p.waitForSelector('[data-a=gymcol]'); await p.waitForTimeout(300);
       let v = await axeScan(p); ok(!v.length, 'tema escuro com cor da academia continua legível ' + v.join('; '));
-      await p.click('[data-a=gymcol][data-c=""]'); await p.waitForTimeout(150);
-      ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())) === acc0, 'voltar para "cor do objetivo" restaura as cores');
+      await p.click('[data-a=gymcol][data-c="obj"]'); await p.waitForTimeout(150);
+      ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())) === '#c62b24', '"cor do objetivo" usa a cor do objetivo');
+      await p.click('[data-a=gymcol][data-c=""]'); await p.evaluate(() => localStorage.setItem('ft-theme', 'light')); await p.reload(); await p.waitForSelector('#gym'); await p.waitForTimeout(200);
+      await p.selectOption('#gym', 'Smart Fit'); await p.waitForTimeout(200);
+      const sm = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
+      await p.selectOption('#gym', 'Gaviões'); await p.waitForTimeout(200);
+      const gv = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
+      ok(sm === '#ffb612' && gv !== sm && /^#[0-9a-f]{6}$/.test(gv), 'cor muda sozinha ao trocar de academia (Smart Fit amarela; outra academia, outra cor)');
+      v = await axeScan(p); ok(!v.length, 'cor automática com contraste legível ' + v.join('; '));
       ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
     console.log('App Android (Google Play): sem preço nem pagamento');
