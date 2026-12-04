@@ -208,6 +208,31 @@ async function page(b, opts = {}) {
       ok((await q.textContent('main')).includes('Sua mensalidade vence em 3 dias'), 'faltando 3 dias o app avisa e oferece renovar');
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('Ranking do mês e insígnias');
+    { const st = () => fetch(M + 'api/_mock').then(r => r.json());
+      const d0 = new Date(), iso = k => { const x = new Date(d0 - k * 864e5); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+      const q = await page(b); await user(q, { email: 'atleta@teste.com', id: 'id-atl', name: 'Atleta Teste' });
+      await q.addInitScript(L => { if (!localStorage.getItem('ft-logs')) localStorage.setItem('ft-logs', JSON.stringify(L)); }, [0, 1].map(k => ({ id: 'bl' + k, date: iso(k), sid: k, dur: 50, ex: [{ v: 'squat:0', p: 'squat', sets: [{ kg: 60, r: 8 }] }] })));
+      await q.goto(M + '#ranking'); await q.waitForSelector('.rkl', { timeout: 8000 }); await q.waitForTimeout(300);
+      const t = await q.textContent('#view');
+      ok(t.includes('3º lugar') && t.includes('Atleta T. (você)') && t.includes('Ana S.') && !!(await q.$('.rkl li.me')), 'ranking mostra o pódio e a posição do usuário destacada');
+      ok(!(await q.evaluate(() => window.__xss)) && t.includes('<img src=x'), 'nome no ranking é mostrado como texto (sem XSS)');
+      ok(!!(await q.$('[data-a=rankoff]:checked')) && !t.includes('não entra no ranking'), 'usuário comum participa e pode desligar a participação');
+      ok(!!(await q.$('#bpop')) && (await q.textContent('#bpop')).includes('Primeiro treino') && (await q.textContent('#bpop')).includes('Configurações → Minhas insígnias'), 'ao conquistar insígnia aparece o aviso explicando onde ver');
+      const ax = await axeScan(q); ok(ax.length === 0, 'ranking acessível (axe) ' + ax.join(' | '));
+      await q.click('[data-a=rkm][data-m=prev]'); await q.waitForFunction(() => document.querySelector('[data-a=rkm][data-m=prev]').getAttribute('aria-pressed') === 'true' && document.querySelector('.rkl'), null, { timeout: 8000 });
+      ok((await st()).rankQ.includes('?m=prev'), 'botão "Mês passado" busca o mês anterior');
+      await q.click('[data-a=bpopver]'); await q.waitForSelector('#insignias', { timeout: 8000 }); await q.waitForTimeout(200);
+      const ins = await q.textContent('#insignias');
+      ok(q.url().endsWith('#conta') && !(await q.$('#bpop')) && /2 de \d+<\/b>|conquistadas/.test(await q.innerHTML('#insignias')) && ins.includes('Conquistada em') && ins.includes('🔒 Ciclo completo') && !!(await q.$('.bdg.on')) && !!(await q.$('.bdg.off .bbar')), 'Minhas insígnias: conquistadas com data, demais bloqueadas com progresso');
+      ok(await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('ft-state')); return !!(s.badges && s.badges.primeiro); }), 'insígnia fica salva na conta (não some depois)');
+      await q.reload(); await q.waitForSelector('#insignias', { timeout: 8000 }); await q.waitForTimeout(400);
+      ok(!(await q.$('#bpop')), 'o aviso aparece uma vez só');
+      const ax2 = await axeScan(q); ok(ax2.length === 0, 'insígnias acessíveis (axe) ' + ax2.join(' | '));
+      const a = await page(b); await user(a); await a.goto(M + '#ranking'); await a.waitForSelector('.rkl', { timeout: 8000 });
+      ok((await a.textContent('#view')).includes('não entra no ranking') && !(await a.$('[data-a=rankoff]')), 'admin vê o ranking, mas não participa');
+      ok(q.errs.length === 0 && a.errs.length === 0, 'sem erros de JavaScript ' + q.errs.concat(a.errs).join(' | ')); }
+
     console.log('Assinatura no cartão, indique um amigo e lembrete de treino');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'pagante5@teste.com', id: 'id-pag5', name: 'P5' })); });

@@ -48,7 +48,7 @@ const req = (path, { method = 'GET', token, body, headers = {} } = {}) => new Re
 });
 const J = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
 
-const logs = await import('../api/logs.js'), admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
+const rank = await import('../api/rank.js'), logs = await import('../api/logs.js'), admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
 const sql = neon(DB);
 await sql`SELECT public.ft_ci_reset()`;
 await sql`INSERT INTO ft_settings (key, value) VALUES ('paywall', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`;
@@ -309,6 +309,34 @@ ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail c
   r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'grant', id: TEMP } })));
   r = await J(await pay.GET(req('/api/pay', { token: tT })));
   ok(r.body.has === true && r.body.kind === 'cortesia', 'admin consegue dar a cortesia de novo');
+
+  console.log('Ranking mensal');
+  await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'user' } }));
+  const pm = (() => { const d = new Date(Date.now() - 3 * 3600e3); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
+  const lg = (uid, id, date, del = false) => sql`INSERT INTO ft_logs (user_id, id, body, deleted) VALUES (${uid}, ${id}, ${JSON.stringify({ id, date, ex: [] })}, ${del})`;
+  for (const dd of ['01', '02', '03', '04', '05']) await lg(ADMIN, 'rka' + dd, pm + '-' + dd);
+  for (const dd of ['01', '02', '03']) await lg(USER, 'rku' + dd, pm + '-' + dd);
+  await lg(TEMP, 'rkt1', pm + '-01'); await lg(TEMP, 'rkt2', pm + '-01'); await lg(TEMP, 'rkt3', pm + '-02'); await lg(TEMP, 'rkt4', pm + '-09', true);
+  r = await J(await rank.GET(req('/api/rank?m=prev', { token: tT })));
+  ok(r.status === 200 && r.body.mes === pm && r.body.top.length === 2 && r.body.top[0].dias === 3 && r.body.top[1].dias === 2 && r.body.top[1].eu === true && r.body.eu.pos === 2, 'ranking conta 1 ponto por dia com treino (vários no mesmo dia e treino apagado não somam)');
+  ok(!JSON.stringify(r.body).match(/rka|"uid"|@|aaaaaaaa-/), 'ranking não expõe e-mail nem id de ninguém');
+  ok(r.body.top.every(x => x.dias !== 5), 'administrador não entra no ranking');
+  r = await J(await rank.GET(req('/api/rank?m=prev', { token: tA })));
+  ok(r.body.role === 'admin' && r.body.participa === false && r.body.eu === null && r.body.top.length === 2, 'admin vê o ranking, mas fica de fora');
+  await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'colab' } }));
+  r = await J(await rank.GET(req('/api/rank?m=prev', { token: tT })));
+  ok(r.body.top.length === 1 && r.body.top[0].eu === true && r.body.top[0].pos === 1, 'colaborador não entra no ranking');
+  await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'user' } }));
+  await sql`INSERT INTO ft_state (user_id, body, updated_at) VALUES (${TEMP}, '{"rankOff":true}', 1) ON CONFLICT (user_id) DO UPDATE SET body = jsonb_set(ft_state.body, '{rankOff}', 'true')`;
+  r = await J(await rank.GET(req('/api/rank?m=prev', { token: tT })));
+  ok(r.body.participa === false && r.body.eu === null && r.body.top.length === 1, 'quem desliga "Participar do ranking" some da lista');
+  await sql`UPDATE ft_state SET body = jsonb_set(body, '{rankOff}', 'false') WHERE user_id = ${TEMP}`;
+  const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), fut = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+  await lg(TEMP, 'rkt5', hoje); await lg(USER, 'rku9', fut);
+  r = await J(await rank.GET(req('/api/rank', { token: tT })));
+  ok(r.body.prev === false && r.body.eu && r.body.eu.pos === 1 && r.body.top.length === 1, 'mês atual: treino de hoje conta; data no futuro não conta');
+  r = await J(await rank.GET(req('/api/rank')));
+  ok(r.status === 401, 'ranking exige login');
 
   console.log('Exclusão de conta com assinatura');
   await sql`INSERT INTO ft_subs (user_id, mp_preapproval_id, status, amount_cents) VALUES (${TEMP}, 'pre-del', 'ativa', 1500)`;
