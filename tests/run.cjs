@@ -350,6 +350,24 @@ async function page(b, opts = {}) {
       ok(fr === 'bloqueado', 'app não consegue enviar dados para outros sites (connect-src)');
       ok(!p.errs.filter(e => !/Content Security Policy|eval/i.test(e)).length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Questionário: sexo (inclui não binário e prefiro não informar)');
+    { const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) localStorage.setItem('mockuser', JSON.stringify({ email: 'sexo@teste.com', id: 'id-sx', name: 'Sx' })); });
+      await p.goto(M); await p.waitForSelector('[data-a=onb][data-k=sit]', { timeout: 8000 });
+      await p.click('[data-a=onb][data-k=sit][data-v=ativo]'); await p.click('[data-a=onb][data-k=obj][data-v=hip]');
+      await p.click('#onbdet summary'); await p.selectOption('#onbsexo', 'n'); await p.waitForTimeout(150);
+      await p.evaluate(() => { window.requestRender ? requestRender() : render(); }); await p.waitForTimeout(150);
+      ok((await p.inputValue('#onbsexo')) === 'n' && await p.isVisible('#onbsexo'), 'escolha do sexo não se perde quando a tela se atualiza (bug corrigido)');
+      const opts = await p.$$eval('#onbsexo option', o => o.map(x => x.textContent));
+      ok(opts.includes('Não binário') && opts.includes('Prefiro não informar'), 'opções "Não binário" e "Prefiro não informar"');
+      await p.selectOption('#onbsexocalc', 'f'); await p.fill('#onbnasc', '1992'); await p.fill('#onbalt', '170');
+      await p.click('[data-a=onb][data-k=dias][data-v="4"]'); await p.click('[data-a=onbdone]'); await p.waitForSelector('main', { state: 'visible', timeout: 8000 });
+      const pf = await p.evaluate(() => JSON.parse(localStorage.getItem('ft-state')).perfil);
+      ok(pf.sexo === 'n' && pf.sexoCalc === 'f' && pf.nasc === 1992 && pf.altura === 170, 'questionário conclui e salva sexo, fórmula de referência, nascimento e altura');
+      await p.goto(M + '#corpo'); await p.waitForTimeout(300);
+      ok((await p.inputValue('select[data-p=sexo]')) === 'n' && (await p.inputValue('select[data-p=sexoCalc]')) === 'f', 'Corpo mostra as mesmas escolhas');
+      const v = await axeScan(p); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

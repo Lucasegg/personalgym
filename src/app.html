@@ -209,7 +209,6 @@ li.editing{border:1px solid var(--line);border-radius:14px;padding:12px!importan
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.chip{min-width:44px;padding:6px 8px}
 .gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.obj{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}.gthemed header.top{background:var(--hdbg)}.gthemed .brand,.gthemed .brand h1{color:var(--hdink)}.gthemed .brand h1 span{color:var(--hdacc)}.gthemed .bt small,.gthemed #sub{color:var(--hdmute)}.gthemed .acct .av{background:var(--hdacc);color:var(--hdlogofg)}.gthemed .brand svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.3));--logobg:var(--hdacc);--logofg:var(--hdlogofg)}.gthemed #sub .plate{box-shadow:0 0 0 2px var(--hdink)}
-body{transition:background-color .3s}header.top{transition:background-color .3s}
 .nwarn{border:2px solid var(--yel);background:color-mix(in srgb,var(--yel) 14%,var(--card));margin-bottom:16px;line-height:1.5}
 .nmeals{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}.nmeal ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:10px}.nmeal li{display:flex;gap:10px;align-items:flex-start}.nmeal .nq{min-width:62px;font:700 15px Inter,sans-serif;color:var(--acct);padding-top:2px}.nmeal li>div{flex:1;min-width:0;display:grid;gap:4px}.nmeal select{width:100%}
 .gfull{flex-basis:100%;display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:600}
@@ -469,7 +468,7 @@ function applyGymFull(){const de=document.documentElement,c=gymCol(),on=!!c&&S.g
  let m=dark?'#a7adb7':'#5f6672';for(let i=0;i<20&&(cr(m,bg)<4.8||cr(m,soft)<4.8);i++)m=mixc(m,dark?'#ffffff':'#000000',.08);set('--mute',m);
  // topo: cor escura secundária (ex.: preto) quando houver; senão a cor principal; texto sempre com contraste
  let hb=c2&&lum(c2)<.03?c2:(dark?mixc(c,'#000000',.35):accTheme().acc);for(let i=0;i<20&&cr('#ffffff',hb)<4.5&&cr('#121212',hb)<4.5;i++)hb=mixc(hb,'#000000',.06);const ink=cr('#ffffff',hb)>=cr('#121212',hb)?'#ffffff':'#121212';
- const acc=[c,c2].find(x=>x&&x!==hb&&cr(x,hb)>=3)||ink;let mu=mixc(ink,hb,.22);if(cr(mu,hb)<4.5)mu=ink;
+ const acc=[c,c2].find(x=>x&&x!==hb&&cr(x,hb)>=3)||ink;let mu=mixc(ink,hb,.22);if(cr(mu,hb)<5)mu=ink;
  set('--hdbg',hb);set('--hdink',ink);set('--hdacc',acc);set('--hdmute',mu);
  // logo do topo: fundo na cor da academia e halter na cor do topo (ou branco/preto se faltar contraste)
  set('--hdlogofg',cr(hb,acc)>=3?hb:(cr('#ffffff',acc)>=cr('#121212',acc)?'#ffffff':'#121212'))}
@@ -1131,7 +1130,15 @@ function navyBF(a,alt,sexo){if(!alt||!a.cintura||!a.pescoco)return null;const L=
  const v=a.cintura-a.pescoco;return v>0?495/(1.0324-.19077*L(v)+.15456*L(alt))-450:null}
 // Estimativas sem aparelho: Deurenberg 1991 (% gordura pelo IMC), Lee et al. 2000 (massa muscular esquelética),
 // Watson 1980 (água corporal total), Mifflin-St Jeor 1990 / Katch-McArdle (TMB). Valor medido sempre tem prioridade.
-function calc(a){const alt=+S.perfil.altura||null,sx=S.perfil.sexo,m=alt?alt/100:null,id=idade(),r={},male=sx==='m'?1:0;
+// Sexo: m, f, n (não binário) ou x (prefiro não informar). As fórmulas de composição corporal e de gasto
+// calórico foram criadas com dados por sexo biológico; para n/x a pessoa escolhe qual fórmula usar (ou nenhuma).
+const SEXOS=[['m','Masculino'],['f','Feminino'],['n','Não binário'],['x','Prefiro não informar']];
+/** Sexo usado nos cálculos: 'm', 'f' ou '' (não calcular o que depende disso). */
+const sexoCalc=()=>{const P=S.perfil;return P.sexo==='m'||P.sexo==='f'?P.sexo:(P.sexoCalc==='m'||P.sexoCalc==='f'?P.sexoCalc:'')};
+/** Seletor de sexo (+ fórmula de referência para não binário / prefiro não informar). */
+function sexoHTML(val,calcVal,attrs,calcAttrs){const opt=(v,t,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${t}</option>`;
+ return `<label class="f">Sexo<select ${attrs}><option value="">—</option>${SEXOS.map(([v,t])=>opt(v,t,val)).join('')}</select></label>${val==='n'||val==='x'?`<label class="f">Fórmulas dos cálculos<select ${calcAttrs}><option value="">Não calcular</option>${opt('f','Referência feminina',calcVal)}${opt('m','Referência masculina',calcVal)}</select></label>`:''}`}
+function calc(a){const alt=+S.perfil.altura||null,sx=sexoCalc(),m=alt?alt/100:null,id=idade(),r={},male=sx==='m'?1:0;
  r.imc=a.peso&&m?a.peso/(m*m):null;r.rce=a.cintura&&alt?a.cintura/alt:null;r.rcq=a.cintura&&a.quadril?a.cintura/a.quadril:null;
  r.bfSrc=a.gordura?'bio':null;r.bf=a.gordura||null;
  if(!r.bf){const n=navyBF(a,alt,sx);if(n&&n>2&&n<70){r.bf=n;r.bfSrc='fita'}}
@@ -1154,7 +1161,7 @@ function liveEst(){if(!cform)return;const o={};AF.forEach(([k,t,u,mn,mx])=>{cons
  const vEl=document.querySelector('[data-est="visceral"]');if(vEl){const has=String(cform.visceral??'').trim()!=='';vEl.textContent=has?'medido por você':'só pela balança de bioimpedância';vEl.className='estv'+(has?' me':'')}}
 // faixas: [limite, rótulo, nível 0 ok / 1 atenção / 2 alto]
 const band=(v,arr)=>{if(v==null)return null;for(const [lim,t,l] of arr)if(v<lim)return {t,l};const z=arr[arr.length-1];return {t:z[3]||z[1],l:z[4]??z[2]}};
-function status(k,v){const sx=S.perfil.sexo;
+function status(k,v){const sx=sexoCalc();
  if(k==='imc')return band(v,[[18.5,'abaixo do peso',1],[25,'faixa adequada',0],[30,'sobrepeso',1],[1e9,'obesidade',2]]);
  if(k==='rce')return band(v,[[.5,'adequada',0],[.6,'atenção',1],[1e9,'risco alto',2]]);
  if(k==='cintura')return sx?band(v,sx==='f'?[[80,'adequada',0],[88,'risco aumentado',1],[1e9,'risco muito aumentado',2]]:[[94,'adequada',0],[102,'risco aumentado',1],[1e9,'risco muito aumentado',2]]):null;
@@ -1169,7 +1176,7 @@ function corpoSeries(k){return [...S.aval].sort((a,b)=>a.d.localeCompare(b.d)).m
 const MET=[['peso','Peso','kg'],['bf','% de gordura','%'],['mlg','Massa livre de gordura','kg'],['mg','Massa de gordura','kg'],['musculo','Massa muscular (bio)','kg'],['cintura','Cintura','cm'],['rce','Cintura/altura',''],['imc','IMC',''],['quadril','Quadril','cm'],['braco','Braço','cm'],['coxa','Coxa','cm'],['visceral','Gordura visceral','nível']];
 const vlinkQ=(q,t)=>`<a class="vlink" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">▶ ${t}</a>`;
 function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompare(a.d)),last=list[0],first=list[list.length-1],rl=last?calc(last):{},rf=first?calc(first):{};
- const prof=P.altura&&P.sexo&&P.nasc;
+ const prof=P.altura&&sexoCalc()&&P.nasc;
  let head='Sua avaliação corporal',sub='Registre peso, medidas e, se tiver, os números da bioimpedância. O app calcula os índices e mostra a evolução.';
  if(list.length>=2){const dg=rl.mg!=null&&rf.mg!=null?rl.mg-rf.mg:null,dm=rl.mlg!=null&&rf.mlg!=null?rl.mlg-rf.mlg:null,dp=last.peso&&first.peso?last.peso-first.peso:null;
   head=dg!=null&&dm!=null?`Desde ${fmtD(first.d)}: ${dg<=0?'−':'+'}${nfmt(Math.abs(dg))} kg de gordura, ${dm>=0?'+':'−'}${nfmt(Math.abs(dm))} kg de massa magra`:dp!=null?`Desde ${fmtD(first.d)}: ${dp<=0?'−':'+'}${nfmt(Math.abs(dp))} kg na balança`:head;
@@ -1184,11 +1191,11 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
  <div class="kpis kpis-c">
   ${card('imc','IMC',rl.imc,'','OMS: 18,5–24,9 adequado. Superestima quem tem muita massa muscular.')}
   ${card('rce','Cintura ÷ altura',rl.rce,'','Abaixo de 0,5 = menor risco cardiometabólico (Ashwell).')}
-  ${card('cintura','Cintura',last?.cintura,' cm',P.sexo==='f'?'OMS: risco a partir de 80 cm; alto a partir de 88.':'OMS: risco a partir de 94 cm; alto a partir de 102.')}
+  ${card('cintura','Cintura',last?.cintura,' cm',sexoCalc()==='f'?'OMS: risco a partir de 80 cm; alto a partir de 88.':'OMS: risco a partir de 94 cm; alto a partir de 102.')}
   ${card('bf','Gordura corporal',rl.bf,'%',rl.bfSrc==='imc'?'Estimativa pelo IMC: costuma exagerar em quem treina. Meça cintura e pescoço para uma estimativa melhor.':'Faixas de referência ACE. Compare com você mesmo, não com outros aparelhos.',rl.bfSrc==='bio'?'bioimpedância':rl.bfSrc==='fita'?'estimada pela fita':rl.bfSrc==='imc'?'estimada pelo IMC':'')}
   ${card('mlg','Massa livre de gordura',rl.mlg,' kg','Tudo que não é gordura: músculo, ossos, órgãos e água. É o que você quer ver subir.')}
   ${card('ffmiN','FFMI',rl.ffmiN,'','Massa magra relativa à altura (Kouri, 1995). Média masculina ~19–20; feminina ~15–17.')}
-  ${card('rcq','Cintura ÷ quadril',rl.rcq,'',P.sexo==='f'?'OMS: risco aumentado a partir de 0,85.':'OMS: risco aumentado a partir de 0,90.')}
+  ${card('rcq','Cintura ÷ quadril',rl.rcq,'',sexoCalc()==='f'?'OMS: risco aumentado a partir de 0,85.':'OMS: risco aumentado a partir de 0,90.')}
   ${card('musculo','Massa muscular esquelética',rl.musculo,' kg','Músculos ligados ao esqueleto. Suba com treino e proteína.',rl.musSrc==='bio'?'bioimpedância':rl.musSrc?'estimada (Lee, 2000)':'')}
   ${card('agua','Água corporal',rl.agua,'%','Homens ~50–65%, mulheres ~45–60%. Varia com hidratação.',rl.aguaSrc==='bio'?'bioimpedância':rl.aguaSrc?'estimada (Watson)':'')}
   ${last?.visceral?card('visceral','Gordura visceral',last.visceral,'','Escala da balança: até 9 costuma ser adequado.','bioimpedância'):`<div class="kpi mt"><span>Gordura visceral</span><b>—</b><span class="ref">Só a balança de bioimpedância mede. Sem ela, use a cintura ÷ altura como indicador de gordura abdominal.</span></div>`}
@@ -1202,7 +1209,7 @@ function vCorpo(){const P=S.perfil,list=[...S.aval].sort((a,b)=>b.d.localeCompar
   <div class="panel"><h3>Histórico de avaliações</h3>${list.length?`<div class="scroll"><table class="stack" style="width:100%;border-collapse:collapse;font-size:14px;margin-top:8px"><thead><tr style="text-align:left;color:var(--mute)"><th style="padding:6px 4px">Data</th><th>Peso</th><th>% gord.</th><th>M. magra</th><th>Cintura</th><th></th></tr></thead><tbody>${list.map(a=>{const r=calc(a);return `<tr style="border-top:1px solid var(--line)"><td data-l="Data" style="padding:8px 4px">${fmtD(a.d)} <span class="tag">${a.gordura?'bio':r.bfSrc==='fita'?'fita':'estimado'}</span></td><td data-l="Peso">${nfmt(a.peso)}</td><td data-l="% gordura">${nfmt(r.bf)}</td><td data-l="Massa magra">${nfmt(r.mlg)}</td><td data-l="Cintura">${nfmt(a.cintura)}</td><td data-l=""><button class="btn sm" data-a="delaval" data-d="${a.d}">${pendingAval===a.d?'Confirmar':'Apagar'}</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="small muted">Nenhuma avaliação ainda.</p>'}</div>
  </div>
  <aside class="side"><div class="panel" style="margin-bottom:16px"><h2>Seu perfil</h2><div class="form" style="margin-top:6px;grid-template-columns:repeat(3,minmax(0,1fr))">
-   <label class="f">Sexo<select data-p="sexo"><option value="">—</option><option value="m" ${P.sexo==='m'?'selected':''}>Masculino</option><option value="f" ${P.sexo==='f'?'selected':''}>Feminino</option></select></label>
+   ${sexoHTML(P.sexo,P.sexoCalc,'data-p="sexo"','data-p="sexoCalc"')}
    <label class="f">Ano nasc.<input data-p="nasc" inputmode="numeric" maxlength="4" value="${esc(P.nasc||'')}" placeholder="1988"></label>
    <label class="f">Altura (cm)<input data-p="altura" inputmode="numeric" value="${esc(P.altura||'')}" placeholder="175"></label></div>
    ${id?`<p class="small muted" style="margin:6px 0 0">${id} anos.</p>`:''}</div>
@@ -1349,7 +1356,7 @@ const PAGEV={faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pConta
 const pageShell=k=>`<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row"><a class="btn sm" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Início</a><button class="btn sm red" data-a="goauth" data-m="login">Entrar</button></div></header></section><div class="wrap" style="padding-block:32px 48px">${PAGEV[k]()}</div><footer class="wrap lg-foot">${footHTML()}</footer>`;
 
 // ---------- Boas-vindas: questionário inicial (define a fase e o plano) ----------
-const ONB={sit:'',meses:3,anos:'int',obj:'',dias:3,sexo:'',nasc:'',altura:''};
+const ONB={sit:'',meses:3,anos:'int',obj:'',dias:3,sexo:'',sexoCalc:'',nasc:'',altura:'',det:false};
 let onbForce=false,pendingOnb=false;
 const needsOnb=()=>onbForce||(!S.perfil.onb&&!LOGS.length&&!(S.fichas&&S.fichas.length>1));
 function onbPlan(){const o=ONB,R=o.sit==='novo'?2:o.sit==='parado'?RFROM(+o.meses):0;
@@ -1364,13 +1371,13 @@ function vOnb(){const o=ONB,P=onbPlan(),ch=(k,v,t,sub)=>`<button type="button" c
   ${o.sit&&o.sit!=='novo'?`<p style="margin:14px 0 6px;font-weight:600">Há quanto tempo você treina, somando tudo?</p><div class="row">${[['ini','Menos de 1 ano'],['int','1 a 4 anos'],['ava','Mais de 4 anos']].map(([v,t])=>pill('anos',v,t)).join('')}</div>`:''}</div>
  <div class="panel" style="margin-bottom:14px"><h3>2. Qual é o seu objetivo principal?</h3><div class="goals" style="margin-top:10px">${Object.entries(G).map(([k,x])=>`<button type="button" class="goal" data-a="onb" data-k="obj" data-v="${k}" aria-pressed="${o.obj===k}" style="--c:${x.c}"><b><span class="plate"></span>${x.n}</b><span class="muted">${x.d}</span></button>`).join('')}</div></div>
  <div class="panel" style="margin-bottom:14px"><h3>3. Quantos dias por semana você consegue treinar?</h3><div class="row" style="margin-top:10px">${[2,3,4,5,6].map(d=>pill('dias',d,d+' dias')).join('')}</div><p class="small muted" style="margin:8px 0 0">${o.sit==='novo'?'Para quem está começando, 2 a 3 dias costuma ser o ideal (ACSM).':'Escolha o que você consegue manter de verdade: constância vale mais que volume.'}</p></div>
- <details class="panel" style="margin-bottom:14px"><summary style="cursor:pointer;font-weight:600">4. Opcional: dados para a avaliação corporal</summary><div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label class="f">Sexo<select id="onbsexo"><option value="">—</option><option value="m" ${o.sexo==='m'?'selected':''}>Masculino</option><option value="f" ${o.sexo==='f'?'selected':''}>Feminino</option></select></label><label class="f">Ano nasc.<input id="onbnasc" inputmode="numeric" maxlength="4" placeholder="1990" value="${esc(o.nasc)}"></label><label class="f">Altura (cm)<input id="onbalt" inputmode="numeric" maxlength="3" placeholder="175" value="${esc(o.altura)}"></label></div></details>
+ <details class="panel" id="onbdet" style="margin-bottom:14px" ${o.det?'open':''}><summary style="cursor:pointer;font-weight:600">4. Opcional: dados para a avaliação corporal</summary><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${sexoHTML(o.sexo,o.sexoCalc,'id="onbsexo"','id="onbsexocalc"')}<label class="f">Ano nasc.<input id="onbnasc" inputmode="numeric" maxlength="4" placeholder="1990" value="${esc(o.nasc)}"></label><label class="f">Altura (cm)<input id="onbalt" inputmode="numeric" maxlength="3" placeholder="175" value="${esc(o.altura)}"></label></div></details>
  <div class="panel" style="border-color:var(--red)"><h3>Seu plano</h3><p style="margin:6px 0 12px">${ready?esc(P.txt):'Responda a situação e o objetivo para ver o plano.'}</p><button class="btn lg red" data-a="onbdone" ${ready?'':'disabled'} style="width:100%">Montar meu plano</button><p class="small muted" style="margin:8px 0 0">Você pode mudar tudo depois em Plano e objetivo.</p></div></div>
  <footer class="wrap lg-foot">${footHTML()}</footer>`}
 function finishOnb(){const o=ONB,P=onbPlan(),pf=S.perfil;
  o.sexo=$('#onbsexo')?.value||o.sexo;o.nasc=$('#onbnasc')?.value||o.nasc;o.altura=$('#onbalt')?.value||o.altura;
  pf.sit=o.sit;pf.meses=o.sit==='parado'?+o.meses:0;pf.nivel=o.sit==='novo'?'ini':o.anos;pf.obj=o.obj;pf.dias=+o.dias;pf.inicio=mondayISO();
- if(o.sexo)pf.sexo=o.sexo;const n=parseInt(o.nasc);if(n>1900&&n<=new Date().getFullYear()-10)pf.nasc=n;const a=parseInt(o.altura);if(a>100&&a<250)pf.altura=a;
+ if(o.sexo)pf.sexo=o.sexo;if(o.sexoCalc)pf.sexoCalc=o.sexoCalc;const n=parseInt(o.nasc);if(n>1900&&n<=new Date().getFullYear()-10)pf.nasc=n;const a=parseInt(o.altura);if(a>100&&a<250)pf.altura=a;
  const prevN=onbForce&&S.fichas&&S.fichas.length?S.fichas[S.fichas.length-1].n:0;S.fichas=prevN?[...S.fichas,{n:prevN+1,d:pf.inicio,R:P.R,kind:o.sit==='novo'?'adapt':o.sit==='parado'?'readapt':null,notes:['Plano refeito pelo questionário inicial.']}]:[{n:1,d:pf.inicio,R:P.R,kind:o.sit==='novo'?'adapt':o.sit==='parado'?'readapt':null}];S.swaps={};pf.onb=true;onbForce=false;
  draft=null;saveDraft();selSid=null;saveState();route='hoje';try{history.replaceState(null,'','#hoje')}catch(e){}window.scrollTo(0,0);render()}
 
@@ -1570,8 +1577,8 @@ const NREF=[
 /** Peso mais recente das avaliações. */
 const pesoAtual=()=>{const a=[...(S.aval||[])].filter(x=>+x.peso>0).sort((x,y)=>String(y.d).localeCompare(String(x.d)))[0];return a?+a.peso:null};
 /** Metas do dia em faixas (ou o que falta para calcular). */
-function nutriMetas(){const P=S.perfil,o=NOBJ[P.obj]||NOBJ.hip,w=pesoAtual(),h=+P.altura||null,id=idade(),sx=P.sexo;
- const falta=[!w&&'peso',!h&&'altura',!id&&'ano de nascimento',!sx&&'sexo'].filter(Boolean);if(falta.length)return{falta};
+function nutriMetas(){const P=S.perfil,o=NOBJ[P.obj]||NOBJ.hip,w=pesoAtual(),h=+P.altura||null,id=idade(),sx=sexoCalc();
+ const falta=[!w&&'peso',!h&&'altura',!id&&'ano de nascimento',!sx&&(P.sexo==='n'||P.sexo==='x'?'fórmula dos cálculos':'sexo')].filter(Boolean);if(falta.length)return{falta};
  if(id<18)return{menor:true};
  const m=h/100,imc=w/(m*m),ref=imc>30?25*m*m:w; // IMC acima de 30: peso de referência (IMC 25) para a proteína
  const tmb=10*w+6.25*h-5*id+(sx==='m'?5:-161),fat=P.dias<=1?1.2:P.dias<=3?1.375:P.dias<=5?1.55:1.725;
@@ -1629,20 +1636,21 @@ addEventListener('hashchange',go);
 const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
 
 // ---------- Eventos ----------
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.gi!=null&&ADM.gyms){const x=ADM.gyms[+t.dataset.gi];if(x){x[t.dataset.gk]=t.value;if(t.dataset.gk==='c'){const sp=t.closest('.gymrow')?.querySelector('.small');if(sp)sp.textContent=t.value}}return}
+document.addEventListener('toggle',e=>{if(e.target.id==='onbdet')ONB.det=e.target.open},true);
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='onbnasc'||t.id==='onbalt'){ONB[t.id==='onbnasc'?'nasc':'altura']=t.value;ONB.det=true;return}if(t.dataset.gi!=null&&ADM.gyms){const x=ADM.gyms[+t.dataset.gi];if(x){x[t.dataset.gk]=t.value;if(t.dataset.gk==='c'){const sp=t.closest('.gymrow')?.querySelector('.small');if(sp)sp.textContent=t.value}}return}
  if(t.dataset.k&&draft){draft.ex[+t.dataset.i].sets[+t.dataset.j][t.dataset.k]=t.value.replace(',','.');saveDraft()}
  if(t.id==='nota'&&draft){draft.nota=t.value;saveDraft()}
  if(t.dataset.ed&&EDIT){const k=t.dataset.ed;if(k==='kg'||k==='r')EDIT.d.ex[+t.dataset.ei].sets[+t.dataset.ej][k]=t.value;else if(k==='km')EDIT.d.cardio.km=t.value;else EDIT.d[k]=t.value}
  if(t.id==='aemail')AF2.email=t.value;else if(t.id==='aname')AF2.name=t.value;else if(t.id==='apass')AF2.pass=t.value;
  if(t.dataset.c&&cform){cform[t.dataset.c]=t.value;liveEst()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.nmeal){S.nutri=S.nutri||{};S.nutri.pick={...(S.nutri.pick||{}),[t.dataset.nmeal+'|'+t.dataset.ng]:+t.value};saveState();return}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='onbsexo'||t.id==='onbsexocalc'){ONB[t.id==='onbsexo'?'sexo':'sexoCalc']=t.value;if(t.id==='onbsexo'&&t.value!=='n'&&t.value!=='x')ONB.sexoCalc='';ONB.det=true;render();return}if(t.dataset.nmeal){S.nutri=S.nutri||{};S.nutri.pick={...(S.nutri.pick||{}),[t.dataset.nmeal+'|'+t.dataset.ng]:+t.value};saveState();return}
  if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[sl.k||draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
  else if(t.id==='compvol'){S.perfil.comp=t.checked?undefined:false;if(t.checked)delete S.perfil.comp;saveState();render()}
  else if(t.dataset.r){draft.ready[t.dataset.r]=+t.value;saveDraft();render()}
  else if(t.id==='rpe'){draft.rpe=+t.value;saveDraft()}
  else if(t.id==='gym'){if(t.value==='__new'){$('#newgym').hidden=false;$('#gymname').focus()}else{S.gym=t.value;saveState();render()}}
  else if(t.dataset.f){const f=ficha();if(t.dataset.f==='R')f.R=+t.value;else{f.d=t.value||mondayISO();if(f.n===1)S.perfil.inicio=f.d}saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
- else if(t.dataset.p){const k=t.dataset.p;S.perfil[k]=k==='inicio'?t.value||mondayISO():k==='nivel'||k==='sexo'?t.value:k==='altura'||k==='nasc'?(parseInt(t.value)||''):+t.value;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
+ else if(t.dataset.p){const k=t.dataset.p;S.perfil[k]=k==='inicio'?t.value||mondayISO():k==='nivel'||k==='sexo'||k==='sexoCalc'?t.value:k==='altura'||k==='nasc'?(parseInt(t.value)||''):+t.value;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(t.id==='progEx'){progEx=t.value;charts()}
  else if(t.dataset.cs){const k=t.dataset.cs,f2=t.dataset.f2;S.custom=S.custom||{};const o={...(S.custom[k]||{})};let v=t.value.trim();if(f2==='sets'){v=parseInt(v);if(!(v>=1&&v<=10))v=null}else{v=v.replace(/-/g,'–');if(!/^\d{1,2}(–\d{1,2})?$/.test(v))v=null}if(v==null)delete o[f2];else o[f2]=v;if(Object.keys(o).length)S.custom[k]=o;else delete S.custom[k];saveState();if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(t.id==='remtime'){REM.time=t.value}else if(t.id==='remant'){REM.ant=+t.value}
