@@ -203,6 +203,23 @@ ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail c
   r = await J(await admin.GET(req('/api/admin', { token: tU })));
   ok(r.status === 403, 'admin tira o papel de colaborador e o acesso ao painel some');
 
+  console.log('Avisos para o admin');
+  const e0 = EMAILS.length;
+  MP.payments.push({ id: 9101, status: 'approved', currency_id: 'BRL', transaction_amount: 9.99, external_reference: 'x' });
+  const [nord] = await sql`INSERT INTO ft_orders (user_id, price_cents) VALUES (${USER}, 999) RETURNING id`;
+  MP.payments.push({ id: 9102, status: 'approved', currency_id: 'BRL', transaction_amount: 9.99, external_reference: nord.id, payment_type_id: 'bank_transfer' });
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check', order: nord.id } })));
+  ok(EMAILS.slice(e0).some(e => e.to[0] === 'admin@ci.test' && /Pagamento aprovado: R\$ 9,99/.test(e.subject)), 'admin recebe e-mail quando alguém paga');
+  r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'notify', cadastro: true, pagamento: false } })));
+  const e1 = EMAILS.length;
+  const [nord2] = await sql`INSERT INTO ft_orders (user_id, price_cents) VALUES (${USER}, 999) RETURNING id`;
+  MP.payments.push({ id: 9103, status: 'approved', currency_id: 'BRL', transaction_amount: 9.99, external_reference: nord2.id });
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check', order: nord2.id } })));
+  ok(r.status === 200 && !EMAILS.slice(e1).some(e => /Pagamento aprovado/.test(e.subject)), 'admin pode desligar o aviso de pagamento');
+  r = await J(await admin.GET(req('/api/admin', { token: tA })));
+  ok(r.body.adminNotify && r.body.adminNotify.pagamento === false && r.body.adminNotify.cadastro === true && r.body.emailReady === true, 'painel mostra as preferências de aviso');
+  await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'notify', cadastro: true, pagamento: true } })));
+
   console.log('Logs de segurança');
   await sql`DELETE FROM ft_audit`;
   await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'subscribe' }, headers: { origin: 'https://evil.example' } })));

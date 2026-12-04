@@ -235,6 +235,11 @@ async function addDays(uid, days, orderId = null) {
 async function afterPaid(uid, orderId, days) {
   await addDays(uid, days, orderId);
   { const { audit } = await import('./audit.js'); await audit(null, 'acao', 'pagamento_aprovado', { userId: uid, detail: { pedido: String(orderId).slice(0, 8), dias: days } }); }
+  try {
+    const [[o], [u]] = await Promise.all([sql`SELECT price_cents, sub_id, method FROM ft_orders WHERE id = ${orderId}::uuid`, sql`SELECT name, email FROM neon_auth."user" WHERE id::text = ${uid}`]);
+    const { notifyAdmins } = await import('./notify.js');
+    await notifyAdmins('pagamento', { title: `Pagamento aprovado: R$ ${((o && o.price_cents || 0) / 100).toFixed(2).replace('.', ',')}`, body: `${(u && (u.name || u.email)) || 'Um usuário'} pagou ${o && o.sub_id ? 'a mensalidade (renovação automática no cartão)' : 'a mensalidade' + (o && o.method ? ' (' + o.method + ')' : '')}. Acesso liberado por ${days} dias.` });
+  } catch (e) { console.error('aviso_pagamento', e?.message); }
   try { await rewardReferral(uid, orderId); } catch (e) { console.error('indicacao', e?.message); }
 }
 

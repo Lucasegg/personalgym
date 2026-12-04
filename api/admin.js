@@ -2,6 +2,7 @@
 import { userId, sql, json, roleOf, getSetting, safe } from './_lib/auth.js';
 import { audit } from './_lib/audit.js';
 import { paywallOn, priceCents, mpReady, promoCfg, trialDays, gymList } from './_lib/access.js';
+import { emailReady } from './_lib/notify.js';
 
 /** Admin: tudo. Colaborador: só a lista de pessoas com a situação (pagou, não pagou, cortesia...) e as mensagens. */
 async function guard(req, allowColab = false) {
@@ -74,7 +75,7 @@ async function getHandler(req) {
   const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, (o.sub_id IS NOT NULL) AS sub, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
   const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
-  return json({ stats: await stats(), trial: await trialDays(), gyms: await gymList(), me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
+  return json({ adminNotify: { cadastro: true, pagamento: true, ...((await getSetting('admin_notify', {})) || {}) }, emailReady: emailReady(), stats: await stats(), trial: await trialDays(), gyms: await gymList(), me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
 }
 
 // { action: 'role', id, role: 'admin' | 'user' }  ou  { action: 'signup', open: boolean }
@@ -129,6 +130,11 @@ async function postHandler(req) {
     }
     await sql`INSERT INTO ft_settings (key, value) VALUES ('gyms', ${JSON.stringify(list)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true, gyms: list });
+  }
+  if (b.action === 'notify') {
+    const v = { cadastro: b.cadastro !== false, pagamento: b.pagamento !== false };
+    await sql`INSERT INTO ft_settings (key, value) VALUES ('admin_notify', ${JSON.stringify(v)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+    return json({ ok: true, adminNotify: v });
   }
   if (b.action === 'trial') {
     const d = Math.round(Number(b.days));

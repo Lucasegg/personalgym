@@ -84,3 +84,20 @@ export async function notify(uid, kind, ref, msg, { email = false } = {}) {
   if (!sent) await sql`DELETE FROM ft_notices WHERE user_id = ${uid} AND kind = ${kind} AND ref = ${ref}`;
   return sent > 0;
 }
+
+/** Avisos para os administradores (e-mail e notificação no celular): novos cadastros e pagamentos.
+ *  Liga/desliga em Painel admin → Avisos para o admin. Nunca derruba a ação que gerou o aviso. */
+export async function notifyAdmins(kind, { title, body }) {
+  try {
+    const [st] = await sql`SELECT value FROM ft_settings WHERE key = 'admin_notify'`;
+    const cfg = { cadastro: true, pagamento: true, ...(st && st.value && typeof st.value === 'object' ? st.value : {}) };
+    if (!cfg[kind]) return 0;
+    const admins = await sql`SELECT id::text AS id, email FROM neon_auth."user" WHERE coalesce(role, '') LIKE '%admin%' AND coalesce(banned, false) = false`;
+    let n = 0;
+    for (const a of admins) {
+      try { if (await sendEmail(a.email, { subject: title, title, body, url: '/#admin', button: 'Abrir o painel admin' })) n++; } catch (e) { console.error('aviso_admin_email', e?.message); }
+      try { n += await sendPush(a.id, { title, body, url: '/#admin', tag: 'admin-' + kind }); } catch (e) { console.error('aviso_admin_push', e?.message); }
+    }
+    return n;
+  } catch (e) { console.error('aviso_admin', e?.message); return 0; }
+}

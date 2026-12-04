@@ -65,6 +65,11 @@ async function handler(req) {
       await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, email_hash, ok) VALUES (${kind}, ${ipH}, ${emH}, ${res.ok})`;
       if (kind === 'login') await audit(req, res.ok ? 'acao' : 'seguranca', res.ok ? 'login' : 'login_falhou', { severity: res.ok ? 'info' : 'aviso', status: res.status });
       else await audit(req, 'acao', kind === 'signup' ? (res.ok ? 'cadastro' : 'cadastro_falhou') : 'codigo_por_email', { status: res.status });
+      if (kind === 'signup' && res.ok) {
+        let who = {}; try { who = JSON.parse(new TextDecoder().decode(body)); } catch { /* sem corpo */ }
+        const { notifyAdmins } = await import('./_lib/notify.js');
+        await notifyAdmins('cadastro', { title: 'Novo cadastro no GymGuia', body: `${String(who.name || 'Alguém').slice(0, 60)} (${String(who.email || '').slice(0, 120)}) acabou de criar a conta.` });
+      }
       if (Math.random() < 0.05) await sql`DELETE FROM ft_auth_attempts WHERE created_at < now() - interval '1 day'`;
     } catch (e) { console.error('registro_erro', e?.message); }
   }
