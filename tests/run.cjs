@@ -368,6 +368,28 @@ async function page(b, opts = {}) {
       const v = await axeScan(p); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
       ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Avançado: ficha do app ou montar do zero');
+    { const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) { localStorage.setItem('mockuser', JSON.stringify({ email: 'ava@teste.com', id: 'id-ava', name: 'Ava' })); localStorage.setItem('ft-state', JSON.stringify({ perfil: { obj: 'hip', dias: 3, meses: 0, nivel: 'ava', sit: 'ativo', onb: true, tour: true, inicio: '2026-11-20' } })); } });
+      await p.goto(M + '#plano'); await p.waitForSelector('select[data-p=montar]', { timeout: 8000 });
+      const n0 = await p.$$eval('.sess ol', l => l.reduce((a, o) => a + o.children.length, 0));
+      ok(n0 > 0 && (await p.inputValue('select[data-p=montar]')) === 'app', 'avançado começa com a ficha montada pelo app');
+      await p.selectOption('select[data-p=montar]', 'livre'); await p.waitForTimeout(250);
+      ok((await p.$$eval('.sess ol', l => l.reduce((a, o) => a + o.children.length, 0))) === 0 && (await p.textContent('main')).includes('Ficha livre'), 'montar do zero: treinos começam vazios');
+      await p.fill('input[data-ln="0"]', 'Peito e tríceps'); await p.dispatchEvent('input[data-ln="0"]', 'change'); await p.waitForTimeout(150);
+      await p.click('[data-a=addopen][data-sid="0"]'); await p.waitForSelector('#addp'); await p.click('[data-a=addex][data-sid="0"]'); await p.waitForTimeout(150);
+      await p.click('[data-a=addopen][data-sid="0"]'); await p.waitForSelector('#addp'); await p.click('[data-a=addex][data-sid="0"]'); await p.waitForTimeout(150);
+      await p.goto(M + '#plano'); await p.waitForSelector('.sess h3');
+      const h = await p.textContent('.sess h3');
+      ok(h.includes('Peito e tríceps') && h.includes('2 exercícios'), 'dá nome ao treino e adiciona os exercícios escolhidos');
+      await p.goto(M + '#hoje'); await p.waitForTimeout(400);
+      ok((await p.$$('.ex[data-i]')).length === 2, 'treino de hoje usa a ficha montada pelo usuário');
+      await p.goto(M + '#plano'); await p.waitForSelector('select[data-p=montar]'); await p.selectOption('select[data-p=montar]', 'app'); await p.waitForTimeout(200);
+      ok((await p.$$eval('.sess ol', l => l.reduce((a, o) => a + o.children.length, 0))) === n0, 'voltar para a ficha do app restaura a ficha do app');
+      await p.selectOption('select[data-p=montar]', 'livre'); await p.waitForTimeout(200);
+      ok((await p.textContent('.sess h3')).includes('2 exercícios'), 'a ficha livre fica guardada ao alternar');
+      const v = await axeScan(p); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
