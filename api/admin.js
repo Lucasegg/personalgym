@@ -2,7 +2,7 @@
 import { userId, sql, json, roleOf, getSetting, safe } from './_lib/auth.js';
 import { audit } from './_lib/audit.js';
 import { paywallOn, priceCents, mpReady, promoCfg, trialDays, gymList } from './_lib/access.js';
-import { emailReady } from './_lib/notify.js';
+import { emailReady, sendEmail } from './_lib/notify.js';
 
 /** Admin: tudo. Colaborador: só a lista de pessoas com a situação (pagou, não pagou, cortesia...) e as mensagens. */
 async function guard(req, allowColab = false) {
@@ -130,6 +130,11 @@ async function postHandler(req) {
     }
     await sql`INSERT INTO ft_settings (key, value) VALUES ('gyms', ${JSON.stringify(list)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true, gyms: list });
+  }
+  if (b.action === 'testemail') {
+    const [u] = await sql`SELECT email FROM neon_auth."user" WHERE id::text = ${g.uid}`;
+    const ok = emailReady() && u && await sendEmail(u.email, { subject: 'Teste de e-mail do GymGuia', title: 'O e-mail do GymGuia está funcionando ✅', body: 'Este é um teste enviado pelo painel admin. Daqui em diante você recebe aqui os avisos de novos cadastros e pagamentos.', url: '/#admin', button: 'Abrir o painel admin' });
+    return json({ ok: !!ok, to: u && u.email ? u.email.replace(/^(.{2}).*@/, '$1***@') : null }, ok ? 200 : 502);
   }
   if (b.action === 'notify') {
     const v = { cadastro: b.cadastro !== false, pagamento: b.pagamento !== false };
