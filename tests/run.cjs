@@ -217,12 +217,12 @@ async function page(b, opts = {}) {
       ok((await st()).refClaims.some(c => c.code === 'ABC234' && c.email === 'pagante5@teste.com'), 'conta nova pelo link de indicação registra quem indicou');
       await p.fill('#subemail', 'mp@teste.com'); await p.click('[data-a=subgo]'); await p.waitForURL(/subscriptions/, { timeout: 8000 });
       ok((await st()).subs.includes('mp@teste.com'), 'assinatura abre o Mercado Pago com o e-mail informado');
-      const q = await page(b); await user(q, { email: 'assinante@teste.com', id: 'id-ass', name: 'Ass' }); await q.goto(M + '#progresso'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(800);
-      const side = await q.textContent('aside');
+      const q = await page(b); await user(q, { email: 'assinante@teste.com', id: 'id-ass', name: 'Ass' }); await q.goto(M + '#conta'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(800);
+      await q.waitForSelector('#reflink', { timeout: 8000 }); const side = await q.textContent('#view');
       ok(side.includes('Renovação automática ativa') && side.includes('próxima cobrança'), 'assinante vê a renovação automática e a próxima cobrança');
       ok(!(await q.textContent('main')).includes('Sua mensalidade vence'), 'assinante não recebe aviso de renovar');
       await q.click('[data-a=subcancel]'); await q.click('[data-a=subcancel]'); await q.waitForTimeout(400);
-      ok((await st()).cancels === 1 && (await q.textContent('aside')).includes('Renovação automática cancelada'), 'cancelar pede confirmação e cancela');
+      ok((await st()).cancels === 1 && (await q.textContent('#view')).includes('Renovação automática cancelada'), 'cancelar pede confirmação e cancela');
       ok((await q.inputValue('#reflink')).includes('ref=ABC234') && side.includes('2 amigos entraram'), 'link de indicação e resumo aparecem na conta');
       await q.goto(M + '#plano'); await q.waitForTimeout(500);
       ok((await q.textContent('main')).includes('Notificação nos dias de treino'), 'plano mostra a notificação nos dias de treino');
@@ -232,8 +232,8 @@ async function page(b, opts = {}) {
       let v = await axeScan(q); ok(!v.length, 'conta e plano com assinatura, indicação e notificação sem problemas de acessibilidade ' + v.join('; '));
       const w = await page(b); await user(w, { email: 'vencendo2@teste.com', id: 'id-v2', name: 'V2' }); await w.goto(M + '#hoje'); await w.waitForSelector('main', { state: 'visible', timeout: 8000 }); await w.waitForTimeout(600);
       ok((await w.textContent('main')).includes('Renovar sozinho no cartão'), 'aviso de vencimento oferece a renovação automática');
-      const a = await page(b); await user(a, { email: 'assinante2@teste.com', id: 'id-a2', name: 'A2' }); await a.goto(M + '?app=android#progresso'); await a.waitForSelector('main', { state: 'visible', timeout: 8000 }); await a.waitForTimeout(600);
-      ok(!(await a.textContent('aside')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#plano').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
+      const a = await page(b); await user(a, { email: 'assinante2@teste.com', id: 'id-a2', name: 'A2' }); await a.goto(M + '?app=android#conta'); await a.waitForSelector('main', { state: 'visible', timeout: 8000 }); await a.waitForTimeout(600);
+      ok(!(await a.textContent('#view')).includes('Renovação automática') && !(await a.$('#reflink')) && await a.goto(M + '?app=android#plano').then(() => a.waitForTimeout(600)).then(() => a.textContent('main')).then(t => t.includes('Notificação nos dias de treino')), 'no app Android: sem assinatura nem indicação, com lembrete de treino');
       ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
 
     console.log('Teste grátis e painel de vendas');
@@ -417,6 +417,22 @@ async function page(b, opts = {}) {
       let v = await axeScan(p); ok(!v.length, 'painel da equipe sem problemas de acessibilidade ' + v.join('; '));
       const q = await page(b); await user(q); await q.goto(M + '#admin'); await q.waitForSelector('[data-rsel]', { timeout: 8000 });
       ok((await q.$$eval('[data-rsel] option', o => o.map(x => x.textContent))).includes('Colaborador'), 'admin escolhe o papel: usuário, colaborador ou admin');
+      ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
+
+    console.log('Configurações da conta e indicação em destaque');
+    { const p = await page(b); await p.goto(M); await p.waitForSelector('.refstrip', { timeout: 8000 });
+      ok((await p.textContent('.refstrip')).includes('30 dias grátis'), 'tela inicial (antes de entrar) mostra "Indique e ganhe"');
+      const q = await page(b); await user(q, { email: 'vencendo3@teste.com', id: 'id-v3', name: 'V3' }); await q.goto(M + '#hoje'); await q.waitForSelector('.refpromo', { timeout: 8000 });
+      ok(true, 'treino de hoje mostra o destaque "Ganhe 30 dias grátis"');
+      await q.click('[data-a=refhide]'); await q.waitForTimeout(150); ok(!(await q.$('.refpromo')), '"Agora não" esconde o destaque');
+      await q.click('.acct summary'); const menu = await q.textContent('.acct .menu');
+      ok(menu.includes('Indique e ganhe 30 dias') && menu.includes('Configurações da conta'), 'menu do nome tem "Indique e ganhe" e "Configurações da conta"');
+      await q.click('.acct .menu a[href="#conta"]:not(.refcta)'); await q.waitForSelector('.contagrid', { timeout: 8000 }); await q.waitForSelector('#reflink');
+      const t = await q.textContent('#view');
+      ok(t.includes('Indique e ganhe') && t.includes('Sincronizar agora') && t.includes('Aparência') && t.includes('Baixar backup') && t.includes('Excluir minha conta'), 'configurações reúnem indicação, conta, tema, backup e exclusão');
+      await q.goto(M + '#progresso'); await q.waitForTimeout(300);
+      ok(!(await q.textContent('#view')).includes('Excluir minha conta') && (await q.textContent('#view')).includes('Configurações da conta'), 'Progresso fica mais limpo, com atalho para as configurações');
+      const v = await axeScan(q); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
       ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
     console.log('App Android (Google Play): sem preço nem pagamento');
