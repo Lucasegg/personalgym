@@ -317,6 +317,24 @@ async function page(b, opts = {}) {
       await fetch(M + 'api/_mock?move=0');
       ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('Nutrição (orientação educativa)');
+    { const p = await page(b); await p.addInitScript(() => { if (!localStorage.getItem('mockuser')) { localStorage.setItem('mockuser', JSON.stringify({ email: 'nutri@teste.com', id: 'id-nut', name: 'Nut' })); localStorage.setItem('ft-state', JSON.stringify({ aval: [{ d: '2026-12-01', peso: 80 }], perfil: { obj: 'hip', dias: 4, meses: 0, nivel: 'int', sit: 'ativo', onb: true, tour: true, inicio: '2026-11-20', sexo: 'm', nasc: '1990', altura: '178' } })); } });
+      await p.goto(M + '#nutricao'); await p.waitForSelector('.nwarn', { timeout: 8000 });
+      ok((await p.textContent('.nwarn')).includes('Não substituem a consulta com um nutricionista') && !(await p.$('.nmeal')), 'aviso em destaque aparece antes das metas');
+      await p.click('[data-a=nutriok]'); await p.waitForSelector('.nmeal');
+      const st = await p.textContent('.stats');
+      ok(st.includes('2.950') && st.includes('130–175 g'), 'metas pelo objetivo (Mifflin-St Jeor e proteína 1,6–2,2 g/kg): ' + st.replace(/\s+/g, ' ').slice(0, 80));
+      const caf = await p.$$eval('select[data-nmeal=caf][data-ng=prot] option', o => o.map(x => x.textContent));
+      ok(caf.length && !caf.some(t => /frango|carne|peixe/i.test(t)), 'café da manhã só sugere opções de café (sem frango ou carne)');
+      const sel = 'select[data-nmeal=alm][data-ng=carb]'; const opts = await p.$$eval(sel + ' option', o => o.map(x => x.value));
+      await p.selectOption(sel, opts[opts.length - 1]); await p.waitForTimeout(100);
+      ok(JSON.parse(await p.evaluate(() => localStorage.getItem('ft-state'))).nutri.pick['alm|carb'] === +opts[opts.length - 1], 'troca de alimento fica salva');
+      ok((await p.textContent('#view')).includes('Ministério da Saúde. Guia Alimentar'), 'referências na própria aba');
+      let v = await axeScan(p); ok(!v.length, 'aba Nutrição sem problemas de acessibilidade ' + v.join('; '));
+      const q = await page(b); await user(q, { email: 'nutri2@teste.com', id: 'id-n2', name: 'N2' }); await q.goto(M + '#nutricao'); await q.waitForSelector('[data-a=nutriok]', { timeout: 8000 }); await q.click('[data-a=nutriok]'); await q.waitForTimeout(200);
+      ok((await q.textContent('#view')).includes('Faltam alguns dados'), 'sem peso/altura/idade, pede para preencher em Corpo');
+      ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
