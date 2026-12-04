@@ -251,6 +251,20 @@ async function page(b, opts = {}) {
       const v = await axeScan(a); ok(!v.length, 'painel de vendas sem problemas de acessibilidade ' + v.join('; '));
       ok([p, q, w, a].every(x => !x.errs.length), 'sem erros de JavaScript ' + [p, q, w, a].flatMap(x => x.errs).join(' | ')); }
 
+    console.log('Cor do app por academia');
+    { const p = await page(b); await user(p, { email: 'cores@teste.com', id: 'id-cor', name: 'Cor' }); await p.goto(M + '#hoje'); await p.waitForSelector('[data-a=gymcol]', { timeout: 8000 });
+      const acc0 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
+      await p.click('[data-a=gymcol][data-c="#7048e8"]'); await p.waitForTimeout(200);
+      const acc1 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
+      ok(acc0 !== acc1 && acc1 === '#7048e8', 'escolher roxo para a academia muda as cores do app');
+      ok((await p.evaluate(() => JSON.parse(localStorage.getItem('ft-state')).gymCol))['Academia principal'] === '#7048e8' || Object.values(await p.evaluate(() => JSON.parse(localStorage.getItem('ft-state')).gymCol)).includes('#7048e8'), 'cor fica salva por academia (sincroniza)');
+      for (const c of ['#f2b705', '#74b816', '#e8590c']) { await p.click(`[data-a=gymcol][data-c="${c}"]`); await p.waitForTimeout(150); const v = await axeScan(p); ok(!v.length, 'contraste legível com a cor ' + c + ' ' + v.join('; ')); }
+      await p.evaluate(() => { localStorage.setItem('ft-theme', 'dark'); }); await p.reload(); await p.waitForSelector('[data-a=gymcol]'); await p.waitForTimeout(300);
+      let v = await axeScan(p); ok(!v.length, 'tema escuro com cor da academia continua legível ' + v.join('; '));
+      await p.click('[data-a=gymcol][data-c=""]'); await p.waitForTimeout(150);
+      ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())) === acc0, 'voltar para "cor do objetivo" restaura as cores');
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
