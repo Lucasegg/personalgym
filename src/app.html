@@ -604,10 +604,36 @@ const FIG={
  triceps:{cb:[86,0],a:{H:[63,18],S:[61,31],E:[62,47],W:[72,36],P:[58,62],K:[60,86],A:[58,107],T:[69,107]},b:{H:[63,18],S:[61,31],E:[62,47],W:[66,64],P:[58,62],K:[60,86],A:[58,107],T:[69,107]}},
  core:{a:{H:[22,76],S:[33,80],E:[34,96],W:[46,96],P:[66,83],K:[85,88],A:[103,92],T:[106,97]},b:{H:[22,74],S:[33,78],E:[34,96],W:[46,96],P:[66,80],K:[85,87],A:[103,92],T:[106,97]}}
 };
+// Animações por exercício (variação) quando o movimento difere do grupo: chave "grupo:índice da variação".
+const FIGV={
+ 'squat:1':{pl:'A',pr:[['l',14,98,44,64]],a:{H:[20,64],S:[30,72],E:[40,84],W:[48,92],P:[48,92],K:[56,66],A:[74,72],T:[80,64]},b:{H:[20,64],S:[30,72],E:[40,84],W:[48,92],P:[48,92],K:[68,75],A:[88,58],T:[94,50]}},
+ 'hinge:3':{pad:'K',pr:[['l',72,84,98,108]],a:{H:[48,102],S:[56,94],E:[62,98],W:[66,94],P:[68,80],K:[82,92],A:[96,104],T:[100,108]},b:{H:[40,62],S:[50,68],E:[56,74],W:[60,70],P:[68,80],K:[82,92],A:[96,104],T:[100,108]}},
+ 'glute:2':{pr:[['r',22,30,6,78]],a:{H:[40,22],S:[44,34],E:[36,46],W:[28,52],P:[58,60],K:[60,84],A:[60,106],T:[68,108],K2:[56,84],A2:[56,107]},b:{H:[40,22],S:[44,34],E:[36,46],W:[28,52],P:[58,60],K:[78,72],A:[96,80],T:[100,74],K2:[56,84],A2:[56,107]}},
+ 'glute:3':{m:1,pad:'K',pr:[['r',42,74,36,6]],a:{H:[60,30],S:[50,42],E:[44,56],W:[42,68],P:[54,72],K:[54,88],A:[54,104],T:[50,106]},b:{H:[60,30],S:[50,42],E:[44,56],W:[42,68],P:[54,72],K:[36,84],A:[42,104],T:[38,106]}},
+ 'kneeext:2':{pr:[['r',88,30,5,78]],a:{H:[56,17],S:[56,30],E:[64,40],W:[86,40],P:[58,62],K:[60,86],A:[60,104],T:[70,107]},b:{H:[40,38],S:[44,50],E:[62,50],W:[86,46],P:[56,74],K:[74,96],A:[62,104],T:[70,107]}},
+ 'kneeflex:1':{pr:[['r',36,82,36,7],['r',32,44,7,45]],pad:'A',a:{H:[44,36],S:[44,49],E:[46,64],W:[56,79],P:[46,79],K:[70,80],A:[94,76],T:[100,70]},b:{H:[44,36],S:[44,49],E:[46,64],W:[56,79],P:[46,79],K:[70,80],A:[70,104],T:[78,108]}},
+ 'kneeflex:2':{pad:'A',pr:[['r',30,20,6,88]],a:{H:[52,17],S:[52,30],E:[44,42],W:[36,50],P:[56,62],K:[58,86],A:[58,106],T:[66,108],K2:[54,86],A2:[54,107]},b:{H:[52,17],S:[52,30],E:[44,42],W:[36,50],P:[56,62],K:[58,86],A:[80,82],T:[86,76],K2:[54,86],A2:[54,107]}},
+ 'kneeflex:3':{pr:[['r',52,105,40,4]],a:{H:[60,40],S:[60,52],E:[66,62],W:[70,56],P:[60,78],K:[60,103],A:[84,103],T:[92,104]},b:{H:[22,52],S:[30,62],E:[24,74],W:[20,84],P:[46,84],K:[60,103],A:[84,103],T:[92,104]}},
+ 'calf:1':{pl:'T',pr:[['l',14,98,44,64]],a:{H:[20,64],S:[30,72],E:[40,84],W:[48,92],P:[48,92],K:[68,75],A:[88,58],T:[92,50]},b:{H:[20,64],S:[30,72],E:[40,84],W:[48,92],P:[48,92],K:[68,75],A:[88,58],T:[97,55]}},
+ 'calf:2':{pad:'K',pr:[['r',30,76,30,6],['r',80,104,14,4]],a:{H:[44,34],S:[44,47],E:[54,58],W:[66,66],P:[46,74],K:[72,72],A:[74,101],T:[88,103]},b:{H:[44,32],S:[44,45],E:[54,56],W:[66,64],P:[46,73],K:[72,65],A:[74,94],T:[88,103]}},
+ 'hpush:4':{a:{H:[20,64],S:[30,70],E:[30,88],W:[30,106],P:[66,84],K:[86,92],A:[104,100],T:[108,106]},b:{H:[20,86],S:[30,92],E:[44,98],W:[30,106],P:[66,98],K:[86,102],A:[104,104],T:[108,107]}},
+ 'hpull:1':{pl:'W',a:{H:[26,38],S:[36,44],E:[36,60],W:[38,76],P:[62,60],K:[64,84],A:[62,107],T:[72,107]},b:{H:[26,38],S:[36,44],E:[54,46],W:[46,60],P:[62,60],K:[64,84],A:[62,107],T:[72,107]}},
+ 'hpull:2':{pl:'W',pr:[['r',18,82,50,6],['r',26,88,6,20]],a:{H:[24,56],S:[34,62],E:[34,78],W:[34,94],P:[64,64],K:[66,86],A:[66,107],T:[76,107],K2:[52,80],A2:[66,80]},b:{H:[24,56],S:[34,62],E:[52,56],W:[42,68],P:[64,64],K:[66,86],A:[66,107],T:[76,107],K2:[52,80],A2:[66,80]}},
+ 'triceps:2':{pl:'W',a:{H:[66,22],S:[60,34],E:[56,18],W:[54,4],P:[58,64],K:[60,86],A:[58,107],T:[69,107]},b:{H:[66,22],S:[60,34],E:[56,18],W:[44,28],P:[58,64],K:[60,86],A:[58,107],T:[69,107]}},
+ 'triceps:3':{pl:'W',pr:[['r',12,78,58,6],['r',38,84,6,24]],a:{H:[18,70],S:[30,72],E:[30,50],W:[30,32],P:[62,74],K:[80,72],A:[84,107],T:[94,107]},b:{H:[18,70],S:[30,72],E:[30,50],W:[16,60],P:[62,74],K:[80,72],A:[84,107],T:[94,107]}},
+ 'triceps:4':{pr:[['r',36,56,40,4]],a:{H:[58,22],S:[58,36],E:[57,46],W:[56,56],P:[58,68],K:[60,88],A:[72,94],T:[76,100]},b:{H:[58,38],S:[58,52],E:[72,50],W:[56,56],P:[58,84],K:[60,102],A:[72,106],T:[76,108]}},
+ 'core:1':{cb:[52,0],a:{H:[54,40],S:[58,52],E:[52,48],W:[54,40],P:[64,78],K:[66,104],A:[88,104],T:[94,106]},b:{H:[34,84],S:[42,74],E:[40,84],W:[38,76],P:[64,80],K:[66,104],A:[88,104],T:[94,106]}},
+ 'core:2':{a:{H:[18,100],S:[30,102],E:[40,104],W:[52,104],P:[62,104],K:[84,104],A:[104,104],T:[108,100]},b:{H:[18,100],S:[30,102],E:[40,104],W:[52,104],P:[62,104],K:[64,82],A:[66,60],T:[60,56]}},
+ 'core:3':{cb:[116,46],a:{H:[58,17],S:[58,30],E:[62,42],W:[66,46],P:[58,62],K:[60,86],A:[60,107],T:[70,107]},b:{H:[58,17],S:[58,30],E:[72,36],W:[86,40],P:[58,62],K:[60,86],A:[60,107],T:[70,107]}},
+ 'core:4':{a:{H:[18,98],S:[30,100],E:[30,86],W:[30,72],P:[62,102],K:[62,82],A:[78,82],T:[82,78],K2:[62,82],A2:[78,82]},b:{H:[18,98],S:[30,100],E:[18,92],W:[8,96],P:[62,102],K:[82,96],A:[102,98],T:[106,94],K2:[62,82],A2:[78,82]}},
+ 'vpull:1':{m:1,pr:[['l',16,6,104,6]],a:{H:[60,32],S:[50,42],E:[42,26],W:[38,8],P:[54,74],K:[52,92],A:[52,104],T:[48,106]},b:{H:[60,14],S:[50,24],E:[36,28],W:[38,8],P:[54,56],K:[52,74],A:[52,88],T:[48,90]}}
+};
+FIGV['hpull:4']=FIGV['hpull:1'];FIGV['vpull:2']=FIGV['vpull:1'];
 const vidURL=n=>'https://www.youtube.com/results?search_query='+encodeURIComponent('como fazer '+n+' execução correta');
 const vidLink=n=>`<a class="vlink" href="${vidURL(n)}" target="_blank" rel="noopener" aria-label="Ver vídeo de ${esc(n)} no YouTube">▶ Ver vídeo</a>`;
 const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
-function figSVG(p,size){const f=FIG[p];if(!f)return '';const A=f.a,B=f.b,mv=!RM&&JSON.stringify(A)!==JSON.stringify(B);
+/** Desenha a animação do exercício (usa a da variação, se existir; senão a do grupo de movimento). */
+function figSVG(p,size,v){const f=(v!=null&&FIGV[p+':'+v])||FIG[p];if(!f)return '';const A=f.a,B=f.b,mv=!RM&&JSON.stringify(A)!==JSON.stringify(B);
  const an=(attr,v1,v2)=>mv&&v1!==v2?`<animate attributeName="${attr}" values="${v1};${v2};${v2};${v1};${v1}" keyTimes="0;.4;.5;.9;1" dur="2.8s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;0 0 1 1;.45 0 .55 1;0 0 1 1"/>`:'';
  const pt=(o,k)=>o[k]||(k==='K2'?o.K:k==='A2'?o.A:null);
  const mir=(q)=>[120-q[0],q[1]];
@@ -940,7 +966,7 @@ function addPanel(s){const n=s.slots.length,o=addOpen===s.i,mn=sessMin(s,curWeek
 function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:isTempo(e.p,e.v)},pr=prescribe(sl,i,w),sg=(()=>{const x=suggest(e.p,e.v,pr.reps,w),la=legAdjust(e.p),ra=readyAdj();if(ra.kg<1&&x.kg&&!la){const k0=+String(x.kg).replace(',','.'),eq=ex.v[e.v][1],r=eq==='halter'?Math.round(k0*ra.kg/2)*2:Math.round(k0*ra.kg/2.5)*2.5;if(r>0){x.kg=r;x.txt+=` <b>Ajuste do dia (prontidão):</b> use cerca de ${String(r).replace('.',',')} kg (−10%).`}}if(la){if(x.kg){const eq=ex.v[e.v][1],k0=+String(x.kg).replace(',','.'),r=eq==='halter'?Math.round(k0*la.pct/2)*2:Math.round(k0*la.pct/2.5)*2.5;x.kg=r||x.kg}x.txt+=` <b>Ajuste do dia (cardio antes):</b> ${x.kg?`use cerca de ${String(x.kg).replace('.',',')} kg (−${Math.round((1-la.pct)*100)}%) e `:''}deixe 1 repetição a mais sobrando.`}return x})(),done=e.sets.length&&e.sets.every(x=>x.done),tempo=isTempo(e.p,e.v),corpo=isCorpo(e.p,e.v),barra=ex.v[e.v][1]==='barra';
  const kgRef=(e.sets.find(x=>!x.done&&x.kg)||e.sets.find(x=>x.kg)||{}).kg;
  return `<article class="ex ${done?'done':''}" data-i="${i}">
- <div class="exh"><span class="num">${i+1}</span><div><h3>${esc(ex.v[e.v][0])}</h3><p class="meta">${esc(ex.n)} · ${Object.keys(ex.m).filter(k=>ex.m[k]>=.5).map(k=>M[k]).join(', ')} · <span class="tag">${ex.v[e.v][1]}</span></p></div><div class="figwrap">${figSVG(e.p,92)}${vidLink(ex.v[e.v][0])}</div></div>
+ <div class="exh"><span class="num">${i+1}</span><div><h3>${esc(ex.v[e.v][0])}</h3><p class="meta">${esc(ex.n)} · ${Object.keys(ex.m).filter(k=>ex.m[k]>=.5).map(k=>M[k]).join(', ')} · <span class="tag">${ex.v[e.v][1]}</span></p></div><div class="figwrap">${figSVG(e.p,92,e.v)}${vidLink(ex.v[e.v][0])}</div></div>
  <select class="swap" data-a="swap" data-i="${i}" aria-label="Trocar aparelho">${ex.v.map((v,j)=>`<option value="${j}" ${j===e.v?'selected':''}>${j===e.v?'Aparelho: ':'Trocar por: '}${esc(v[0])}</option>`).join('')}</select>
  <p class="tgt"><b>${pr.sets} × ${pr.reps}</b> · ${tempo?'isométrico: pare 2–3 s antes de perder a postura':`pare com ~${pr.rir} ${pr.rir===1?'repetição sobrando':'repetições sobrando'} <span class="muted small">(RIR ${pr.rir})</span>`} · descanso ${tempo?'45–60 s':pr.rest[1]}</p>
  <p class="sug">${sg.txt}</p>

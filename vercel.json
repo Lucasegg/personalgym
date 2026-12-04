@@ -9,7 +9,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-82vLJVBE0SuFPBjyP01jdx4IuVV31E5vp6RYn3arg9k=' 'sha256-LQ+ujs3SMnS3tR3c0+8t2kzHJtUpwTEAKQk1Ao1GcyA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; report-uri /api/cspreport"
+          "value": "default-src 'self'; script-src 'self' 'sha256-W9kWTkMDR/eTsX7tQ77Nnk5tC7ks25pIMz5Gry82W3g=' 'sha256-LQ+ujs3SMnS3tR3c0+8t2kzHJtUpwTEAKQk1Ao1GcyA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; report-uri /api/cspreport"
         },
         {
           "key": "X-Content-Type-Options",
