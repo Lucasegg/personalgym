@@ -572,18 +572,32 @@ function weekInfo(w){const f=ficha(),R=f.R;
 function curWeek(){const st=new Date(ficha().d+'T00:00');return Math.max(0,Math.floor((Date.now()-st)/(7*DAY)))}
 const ENF={hip:{carga:['5–8','8–12'],volume:['8–12','12–15']},def:{carga:['6–8','10–12'],volume:['8–12','12–15']},for:{carga:['3–5','6–10'],volume:['5–7','8–12']},res:{carga:['12–15','15–20'],volume:['15–20','20–25']}};
 const ENFN={carga:'ênfase em carga',volume:'ênfase em volume'};
+// ---------- Prontidão do dia (autorregulação) ----------
+// Sono, energia e dor muscular (1–5), como nos questionários de bem-estar de Hooper & Mackinnon (1995) e McLean (2010).
+// Dia ruim: menos séries e mais repetições sobrando; dia muito ruim: também carga ~10% menor. Base: perda de sono reduz
+// o desempenho (meta-análise de Craven, 2022) e ajustar a sessão ao dia rende igual ou mais que um plano fixo
+// (APRE, Mann 2010; periodização flexível, McNamara & Stearne 2010), com o esforço guiado por RIR (Helms, 2016).
+let RDY_ON=false; // só o treino de hoje usa o ajuste (o Plano mostra a prescrição normal)
+/** Classifica o dia: top, ok, mod (pegar um pouco mais leve) ou leve (bem mais leve). */
+function readyLevel(rd){if(!rd)return 'ok';const sc=(rd.sono+rd.energia+(6-rd.dor))/3;
+ if(sc<=2.2||rd.sono===1||rd.energia===1||(rd.dor===5&&sc<=3))return 'leve';
+ if(sc<=3||rd.sono===2||rd.energia===2||rd.dor>=4)return 'mod';
+ if(rd.sono>=4&&rd.energia>=4&&rd.dor<=2)return 'top';return 'ok'}
+/** Ajustes do nível: séries a menos (compostos/isolados), RIR a mais e fator de carga. */
+const READY={leve:{dc:-1,di:-1,rir:1,kg:.9},mod:{dc:-1,di:0,rir:1,kg:1},ok:{dc:0,di:0,rir:0,kg:1},top:{dc:0,di:0,rir:0,kg:1}};
+const readyAdj=()=>RDY_ON&&draft?READY[readyLevel(draft.ready)]:READY.ok;
 function prescribe(slot,idx,w){const f=ficha(),obj=S.perfil.obj,g=G[obj],wi=weekInfo(w),ex=EX[slot.p],c=ex.c;
  const ov=S.perfil.nivel==='ava'&&S.custom&&slot.k?S.custom[slot.k]:null;
  if(slot.k&&slot.tv==null){const [si,sj]=slot.k.split('|');slot={...slot,tv:isTempo(slot.p,S.swaps[slot.k]??slot.v)}}
  let base=c?g.cSets:g.iSets;if(obj==='sed'&&f.n>1&&!c)base=2;if(ov&&ov.sets)base=ov.sets;base+=Math.min(3,slot.bonus||0);
  const extra=wi.tipo==='b'?Math.min(2,(idx<2?wi.extra+(f.vol||0):0)+((f.prio||[]).includes(slot.p)?1:0)):0;
- const sets=Math.max(1,Math.round(base*wi.frac))+extra;
+ const ra=readyAdj(),sets=Math.max(1,Math.round(base*wi.frac)+extra+(c?ra.dc:ra.di));
  let reps=c?g.cRep:g.iRep;const e=wi.tipo!=='r'&&f.enf&&ENF[obj]?ENF[obj][f.enf]:null;if(e)reps=c?e[0]:e[1];
  if(wi.tipo==='r'&&obj==='for'&&c)reps='6–8';
  if(ov&&ov.reps)reps=ov.reps;
  if(slot.tv){reps=wi.tipo==='r'||obj==='sed'?'20–30 s':obj==='res'||f.enf==='volume'?'45–60 s':'30–45 s'}
  const rmin=obj==='sed'&&f.n>1?2:g.rirMin,rbase=obj==='sed'&&f.n>2?2:g.rir;
- const rir=Math.min(4,Math.max(rmin,rbase+wi.rirAdd));
+ const rir=Math.min(4,Math.max(rmin,rbase+wi.rirAdd+ra.rir));
  const rest=c?g.restC:g.restI;return {sets,reps,rir,rest};}
 function weekSets(w){return split().reduce((a,s)=>a+s.slots.reduce((b,sl,i)=>b+prescribe(sl,i,w).sets,0),0)}
 function muscleVol(w){const v={};Object.keys(M).forEach(k=>v[k]=0);split().forEach(s=>s.slots.forEach((sl,i)=>{const n=prescribe(sl,i,w).sets;Object.entries(EX[sl.p].m).forEach(([m,f])=>v[m]+=n*f)}));return v}
@@ -873,14 +887,17 @@ function fichaHTML(big){const f=ficha(),cw=changeWeek(),w=curWeek(),done=Math.mi
 let selSid=null;
 function rebuildDraft(sid){const old=draft&&draft.sid===sid?draft:null;makeDraft(sid);if(old){const bk={};(old.ex||[]).forEach(e=>{if(e.k)bk[e.k]=e});draft.ex.forEach((e,i)=>{const o=bk[e.k];if(o&&o.sets.some(x=>x.done)){draft.ex[i]=o}});['start','ready','rpe','nota','cpre','cpos'].forEach(f=>{if(old[f]!=null)draft[f]=old[f]})}saveDraft()}
 function makeDraft(sid){const sp=split()[sid],w=curWeek();
- draft={sid,nome:sp.nome,letra:sp.letra,start:null,ready:{sono:3,energia:3,dor:2},rpe:7,nota:'',keys:sp.slots.map(x=>x.k).join(','),ex:sp.slots.map((sl,i)=>{const v=variant(sid,i,sl),pr=prescribe(sl,i,w),sg=suggest(sl.p,v,pr.reps,w);return {p:sl.p,v,k:sl.k,sets:Array.from({length:pr.sets},()=>({kg:sg.kg,r:'',done:false}))}})};saveDraft();}
+ const _rd=RDY_ON;RDY_ON=false;draft={sid,nome:sp.nome,letra:sp.letra,start:null,ready:{sono:3,energia:3,dor:2},rpe:7,nota:'',keys:sp.slots.map(x=>x.k).join(','),ex:sp.slots.map((sl,i)=>{const v=variant(sid,i,sl),pr=prescribe(sl,i,w),sg=suggest(sl.p,v,pr.reps,w);return {p:sl.p,v,k:sl.k,sets:Array.from({length:pr.sets},()=>({kg:sg.kg,r:'',done:false}))}})};RDY_ON=_rd;saveDraft();}
+/** Prontidão mudou e nada foi feito ainda: refaz o número de séries do treino de hoje. */
+function readyApply(){if(!draft||draft.ex.some(e=>e.sets.some(x=>x.done)))return;const sp=split()[draft.sid];if(!sp)return;const w=curWeek();RDY_ON=true;try{draft.ex.forEach((e,i)=>{const sl=sp.slots[i];if(!sl)return;const n=prescribe(sl,i,w).sets;while(e.sets.length>n)e.sets.pop();while(e.sets.length<n)e.sets.push({kg:(e.sets[0]||{}).kg||'',r:'',done:false})})}finally{RDY_ON=false}saveDraft()}
 
-function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
+function vHoje(){RDY_ON=true;try{return vHojeIn()}finally{RDY_ON=false}}
+function vHojeIn(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
  if(selSid==null)selSid=draft&&draft.sid<sp.length?draft.sid:nextSession();
  if(!draft||draft.sid!==selSid||draft.keys!==sp[selSid].slots.map(x=>x.k).join(','))rebuildDraft(selSid);
  const s=sp[selSid],busy=draft.ex.some(e=>e.sets.some(x=>x.done)),rd=draft.ready,score=(rd.sono+rd.energia+(6-rd.dor))/3;
  const nx=nextSession();
- const ready=score<=2.4?`<div class="banner"><b>Dia de pegar leve.</b> Sono, energia ou dor não estão bons: tire 1 série de cada exercício composto e mantenha pelo menos 3 repetições sobrando. Treinar um pouco ainda é melhor que faltar.</div>`:'';
+ const lv=readyLevel(rd),RM={leve:`<div class="banner"><b>Treino ajustado para um dia difícil.</b> Com ${rd.sono<=2?'pouco sono':rd.energia<=2?'pouca energia':'muita dor muscular'}, o app tirou <b>1 série de cada exercício</b>, deixou <b>1 repetição a mais sobrando</b> e sugere <b>cargas cerca de 10% menores</b>. Treinar leve ainda conta e protege a recuperação.${busy?' (Você já começou: o ajuste vale para as próximas sessões.)':''}</div>`,mod:`<div class="banner"><b>Treino ajustado.</b> Para o seu estado de hoje, o app tirou <b>1 série dos exercícios compostos</b> e deixou <b>1 repetição a mais sobrando</b>, mantendo as cargas.${rd.dor>=4?' Com dor muscular forte, aqueça mais e pare se a dor piorar durante a série.':''}</div>`,top:`<div class="banner ok"><b>Dia bom!</b> Sono e energia em dia: busque o topo da faixa de repetições com boa técnica.</div>`,ok:''},ready=(lv==='leve'&&rd.dor===5&&rd.sono<=2?`<div class="banner"><b>Dor forte e pouco sono:</b> se a dor for nas articulações ou piorar com o movimento, troque o treino por 20–30 min de caminhada leve e alongamento.</div>`:'')+RM[lv];
  const rIntro=wi.tipo==='r'&&ficha().kind==='adapt'?`<div class="banner ok"><b>Fase de adaptação inicial (${readaptWeeks()} semanas).</b> Como você está começando, estas semanas são para aprender os movimentos com cargas leves, sentir o esforço e deixar músculos, tendões e articulações se acostumarem. Foque na técnica; a carga sobe depois.</div>`:wi.tipo==='r'?`<div class="banner ok"><b>Fase de readaptação (${readaptWeeks()} semanas).</b> ${ficha().n===1&&S.perfil.meses?`Depois de ${S.perfil.meses} ${S.perfil.meses==1?'mês':'meses'} parado`:'Depois do tempo sem treinar'}, você perdeu menos do que imagina e recupera rápido, mas tendões e articulações se readaptam mais devagar que o músculo. Volume reduzido e longe da falha: a dor muscular tardia deve ser leve.</div>`:wi.tipo==='d'?`<div class="banner ok"><b>Semana de deload.</b> Menos séries e mais repetições sobrando para dissipar a fadiga. Mantenha as cargas.</div>`:'';
  return `
  <section style="margin-bottom:18px"><p class="small muted" style="margin:0 0 6px">Ciclo da ficha ${ficha().n}: ${readaptWeeks()?`${readaptWeeks()} semanas de ${ficha().kind==='adapt'?'adaptação':'readaptação'}, depois `:''}4 semanas de evolução e 1 de recuperação</p>${cycleHTML(false)}<div class="legend">${readaptWeeks()?`<span><i style="background:var(--grn)"></i>${ficha().kind==='adapt'?'Adaptação inicial':'Readaptação'}</span>`:''}<span><i style="background:var(--acc)"></i>Treino (${esc(g.n)})</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--mute)"></i>Deload</span><span>Altura = séries na semana</span></div></section>
@@ -939,7 +956,7 @@ function addPanel(s){const n=s.slots.length,o=addOpen===s.i,mn=sessMin(s,curWeek
  <label class="f" style="margin-top:10px">Exercício para incluir no treino ${s.letra}<select id="addp">${ops.map(x=>`<option value="${x.p}">${esc(x.ex.n)} (${x.main.map(q=>M[q]).join(', ')})${x.low.length?' · sugerido: abaixo da faixa':x.high.length?' · volume já alto':x.dup?' · já está neste treino':''}</option>`).join('')}</select></label>
  <div class="row" style="margin-top:8px"><button class="btn sm pri ${g.dk?'dark':''}" data-a="addex" data-sid="${s.i}">Adicionar</button><button class="btn sm" data-a="addclose">Cancelar</button></div>
  <p class="small muted" style="margin:8px 0 0">Compostos entram depois dos outros compostos e antes dos isolados (multiarticulares primeiro rendem mais repetições: Simão 2012). ${n>=8?'<b>Este treino já está longo:</b> acima de ~8 exercícios a qualidade das últimas séries cai; prefira colocar no treino de outro dia. ':''}Sugeridos são músculos abaixo de ${g.vol[0]} séries/semana para ${esc(g.n.toLowerCase())}.</p></div>`}
-function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:isTempo(e.p,e.v)},pr=prescribe(sl,i,w),sg=(()=>{const x=suggest(e.p,e.v,pr.reps,w),la=legAdjust(e.p);if(la){if(x.kg){const eq=ex.v[e.v][1],k0=+String(x.kg).replace(',','.'),r=eq==='halter'?Math.round(k0*la.pct/2)*2:Math.round(k0*la.pct/2.5)*2.5;x.kg=r||x.kg}x.txt+=` <b>Ajuste do dia (cardio antes):</b> ${x.kg?`use cerca de ${String(x.kg).replace('.',',')} kg (−${Math.round((1-la.pct)*100)}%) e `:''}deixe 1 repetição a mais sobrando.`}return x})(),done=e.sets.length&&e.sets.every(x=>x.done),tempo=isTempo(e.p,e.v),corpo=isCorpo(e.p,e.v),barra=ex.v[e.v][1]==='barra';
+function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:isTempo(e.p,e.v)},pr=prescribe(sl,i,w),sg=(()=>{const x=suggest(e.p,e.v,pr.reps,w),la=legAdjust(e.p),ra=readyAdj();if(ra.kg<1&&x.kg&&!la){const k0=+String(x.kg).replace(',','.'),eq=ex.v[e.v][1],r=eq==='halter'?Math.round(k0*ra.kg/2)*2:Math.round(k0*ra.kg/2.5)*2.5;if(r>0){x.kg=r;x.txt+=` <b>Ajuste do dia (prontidão):</b> use cerca de ${String(r).replace('.',',')} kg (−10%).`}}if(la){if(x.kg){const eq=ex.v[e.v][1],k0=+String(x.kg).replace(',','.'),r=eq==='halter'?Math.round(k0*la.pct/2)*2:Math.round(k0*la.pct/2.5)*2.5;x.kg=r||x.kg}x.txt+=` <b>Ajuste do dia (cardio antes):</b> ${x.kg?`use cerca de ${String(x.kg).replace('.',',')} kg (−${Math.round((1-la.pct)*100)}%) e `:''}deixe 1 repetição a mais sobrando.`}return x})(),done=e.sets.length&&e.sets.every(x=>x.done),tempo=isTempo(e.p,e.v),corpo=isCorpo(e.p,e.v),barra=ex.v[e.v][1]==='barra';
  const kgRef=(e.sets.find(x=>!x.done&&x.kg)||e.sets.find(x=>x.kg)||{}).kg;
  return `<article class="ex ${done?'done':''}" data-i="${i}">
  <div class="exh"><span class="num">${i+1}</span><div><h3>${esc(ex.v[e.v][0])}</h3><p class="meta">${esc(ex.n)} · ${Object.keys(ex.m).filter(k=>ex.m[k]>=.5).map(k=>M[k]).join(', ')} · <span class="tag">${ex.v[e.v][1]}</span></p></div><div class="figwrap">${figSVG(e.p,92)}${vidLink(ex.v[e.v][0])}</div></div>
@@ -1108,11 +1125,16 @@ function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o p
  <div class="panel"><h3>Cardio e saúde</h3><p>A OMS (2020) recomenda 150–300 min/semana de atividade moderada e musculação 2+ dias. Para definir, o cardio ajuda, mas o déficit calórico e a proteína alta decidem; manter a musculação pesada é o que preserva a massa.</p></div>
  <div class="panel"><h3>Cardio antes ou depois?</h3><p>Cardio antes da musculação reduz a força na mesma sessão, mais quando é longo, intenso ou na bike (meta-análise, Sports Medicine 2022). No longo prazo, fazer musculação primeiro rende mais força nas pernas (Murlasits 2018; Eddens 2018), e combinar cardio e musculação não atrapalha a hipertrofia nem a força máxima (Schumann 2022). Por isso o app trata 5–10 min leves antes como aquecimento e, se o cardio antes for longo ou intenso, reduz a carga sugerida nas pernas naquele dia.</p></div>
  <div class="panel"><h3>Nutrição</h3><p>As faixas da aba Nutrição seguem o Guia Alimentar do Ministério da Saúde e os posicionamentos do ACSM/Academy of Nutrition and Dietetics (2016) e da ISSN (2017): proteína de 1,6–2,2 g/kg para ganhar massa e força (meta-análise de Morton, 2018), mais alta no déficit (Helms, 2014), e gasto calórico estimado pela equação de Mifflin-St Jeor. São orientações educativas, não uma dieta: veja as referências na própria aba.</p></div>
- <div class="panel"><h3>Prontidão e carga interna</h3><p>O check de sono/energia/dor antes do treino é autorregulação: em dias ruins, menos volume. O esforço da sessão (0–10) × minutos é o método sRPE de Foster, usado para acompanhar a carga semanal e evitar saltos bruscos.</p></div>
+ <div class="panel"><h3>Prontidão e carga interna</h3><p>O check de sono/energia/dor antes do treino é autorregulação, no formato dos questionários de bem-estar de Hooper & Mackinnon (1995) e McLean (2010). Em dia ruim o app ajusta sozinho: 1 série a menos nos compostos e 1 repetição a mais sobrando; em dia muito ruim, também 1 série a menos nos isolados e carga ~10% menor. Perder sono reduz o desempenho (meta-análise de Craven, 2022), e ajustar o treino ao dia rende igual ou mais que seguir um plano fixo (APRE, Mann 2010; periodização flexível, McNamara & Stearne 2010). O esforço da sessão (0–10) × minutos é o método sRPE de Foster, usado para acompanhar a carga semanal e evitar saltos bruscos.</p></div>
  </div>
  <div class="panel" style="margin-top:18px"><h3>Profissionais e referências</h3>
  <p class="small">Brad Schoenfeld (Lehman College, referência em hipertrofia) · Eric Helms (AUT/3D Muscle Journey, RIR e progressão) · Mike Israetel (Renaissance Periodization, faixas de volume MEV/MAV/MRV) · Paulo Gentil (UFG, treino eficiente e multiarticulares) · Greg Nuckols e equipe Stronger by Science (Pelland et al.).</p>
  <ol class="refs">
+ <li>Hooper SL, Mackinnon LT. Monitoring overtraining in athletes. Sports Med, 1995;20(5):321–327.</li>
+ <li>McLean BD, et al. Neuromuscular, endocrine, and perceptual fatigue responses during different length between-match microcycles in professional rugby league players. Int J Sports Physiol Perform, 2010;5(3):367–383.</li>
+ <li>Craven J, et al. Effects of acute sleep loss on physical performance: a systematic and meta-analytic review. Sports Med, 2022;52:2669–2690.</li>
+ <li>Mann JB, et al. The effect of autoregulatory progressive resistance exercise vs. linear periodization on strength improvement in college athletes. J Strength Cond Res, 2010;24(7):1718–1723.</li>
+ <li>McNamara JM, Stearne DJ. Flexible nonlinear periodization in a beginner college weight training class. J Strength Cond Res, 2010;24(1):17–22.</li>
  <li>ACSM. Progression models in resistance training for healthy adults. <a href="https://pubmed.ncbi.nlm.nih.gov/19204579/">Med Sci Sports Exerc, 2009</a></li>
  <li>ACSM. Atualização do posicionamento sobre treinamento resistido (137 revisões sistemáticas). <a href="https://acsm.org/resistance-training-guidelines-update-2026/">acsm.org, 2026</a></li>
  <li>Schoenfeld, Ogborn, Krieger. Dose-response relationship between weekly resistance training volume and increases in muscle mass. <a href="https://researchgate.net/profile/Brad-Schoenfeld/publication/305455324_Dose-response_relationship_between_weekly_resistance_training_volume_and_increases_in_muscle_mass_A_systematic_review_and_meta-analysis/links/59dc0269458515e9ab4527d6/Dose-response-relationship-between-weekly-resistance-training-volume-and-increases-in-muscle-mass-A-systematic-review-and-meta-analysis.pdf">J Sports Sci, 2017</a></li>
@@ -1680,7 +1702,7 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='onbnasc'||t.id
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ln!=null){S.livreNomes=S.livreNomes||[];S.livreNomes[+t.dataset.ln]=t.value.trim().slice(0,40);saveState();render();return}if(t.id==='onbsexo'||t.id==='onbsexocalc'){ONB[t.id==='onbsexo'?'sexo':'sexoCalc']=t.value;if(t.id==='onbsexo'&&t.value!=='n'&&t.value!=='x')ONB.sexoCalc='';ONB.det=true;render();return}if(t.dataset.nmeal){S.nutri=S.nutri||{};S.nutri.pick={...(S.nutri.pick||{}),[t.dataset.nmeal+'|'+t.dataset.ng]:+t.value};saveState();return}
  if(t.dataset.a==='swap'){const i=+t.dataset.i,v=+t.value,sl=split()[draft.sid].slots[i];S.swaps[sl.k||draft.sid+'|'+i]=v;saveState();const ex=draft.ex[i];ex.v=v;const pr=prescribe(sl,i,curWeek()),sg=suggest(sl.p,v,pr.reps,curWeek());ex.sets.forEach(s=>{if(!s.done)s.kg=sg.kg});saveDraft();render()}
  else if(t.id==='compvol'){S.perfil.comp=t.checked?undefined:false;if(t.checked)delete S.perfil.comp;saveState();render()}
- else if(t.dataset.r){draft.ready[t.dataset.r]=+t.value;saveDraft();render()}
+ else if(t.dataset.r){draft.ready[t.dataset.r]=+t.value;readyApply();saveDraft();render()}
  else if(t.id==='rpe'){draft.rpe=+t.value;saveDraft()}
  else if(t.id==='gym'){if(t.value==='__new'){$('#newgym').hidden=false;$('#gymname').focus()}else{S.gym=t.value;saveState();render()}}
  else if(t.dataset.f){const f=ficha();if(t.dataset.f==='R')f.R=+t.value;else{f.d=t.value||mondayISO();if(f.n===1)S.perfil.inicio=f.d}saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}

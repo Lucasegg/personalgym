@@ -390,6 +390,22 @@ async function page(b, opts = {}) {
       const v = await axeScan(p); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
       ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Prontidão do dia ajusta o treino');
+    { const p = await page(b); await user(p, { email: 'pront@teste.com', id: 'id-pr', name: 'Pr' }); await p.goto(M + '#hoje'); await p.waitForSelector('select[data-r=sono]', { timeout: 8000 });
+      const cnt = () => p.$$eval('.ex[data-i]', l => l.map(x => x.querySelectorAll('.set:not(.hd)').length).join(','));
+      const n0 = await cnt();
+      await p.selectOption('select[data-r=sono]', '2'); await p.waitForTimeout(200);
+      const n1 = await cnt();
+      ok(n1 !== n0 && (await p.textContent('main')).includes('Treino ajustado'), 'pouco sono: tira 1 série dos compostos e avisa (' + n0 + ' → ' + n1 + ')');
+      await p.selectOption('select[data-r=energia]', '1'); await p.waitForTimeout(200);
+      const t2 = await p.textContent('main');
+      ok(t2.includes('Treino ajustado para um dia difícil') && t2.includes('cargas cerca de 10% menores') && (await cnt()).split(',').every(x => +x === 1), 'dia muito ruim: também isolados com 1 série a menos e carga ~10% menor');
+      await p.selectOption('select[data-r=sono]', '5'); await p.selectOption('select[data-r=energia]', '5'); await p.selectOption('select[data-r=dor]', '1'); await p.waitForTimeout(200);
+      ok((await cnt()) === n0 && (await p.textContent('main')).includes('Dia bom'), 'dia bom: volta ao treino normal');
+      await p.goto(M + '#plano'); await p.waitForTimeout(300);
+      ok(!(await p.textContent('main')).includes('Treino ajustado'), 'o ajuste vale só para o treino de hoje (Plano mostra a prescrição normal)');
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');
