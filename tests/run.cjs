@@ -441,6 +441,19 @@ async function page(b, opts = {}) {
       const v = await axeScan(q); ok(!v.length, 'sem problemas de acessibilidade ' + v.join('; '));
       ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('Logs (admin)');
+    { const p = await page(b, { acceptDownloads: true }); await user(p); await p.route('**/api/logs?*', r => r.request().url().includes('format=csv') ? r.fulfill({ status: 200, contentType: 'text/csv', headers: { 'content-disposition': 'attachment; filename="logs.csv"' }, body: 'data,evento\n' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ days: 7, perDay: [{ d: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), acao: 5, seguranca: 3, erro: 1 }], tiles: { seg: 3, alta: 2, bloqueios: 2, login: 1, erros: 1 }, top: [{ event: 'padrao_de_ataque', kind: 'seguranca', n: 2 }], ips: [{ ip_hash: 'abc123def0', n: 3 }], items: [{ id: 1, at: new Date().toISOString(), kind: 'seguranca', severity: 'alta', event: 'padrao_de_ataque', email: null, ip_hash: 'abc123def0', method: 'POST', path: '/api/pay', status: 200, detail: { tipos: 'xss' } }], meta: { oldest: null, old: 4, total: 9, keepDays: 90 } }) }));
+      await p.goto(M + '#hoje'); await p.waitForSelector('.acct summary', { timeout: 8000 }); await p.click('.acct summary');
+      ok((await p.textContent('.acct .menu')).includes('Logs'), 'menu do admin tem "Logs"');
+      await p.click('.acct .menu a[href="#logs"]'); await p.waitForSelector('.lchart', { timeout: 8000 });
+      const t = await p.textContent('#view');
+      ok(t.includes('Padrão de ataque') && t.includes('eventos de segurança') && !!(await p.$('.lchart svg rect')), 'logs: resumo, gráfico e lista com nomes claros');
+      const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=logcsv]')]);
+      ok(/\.csv$/.test(dl.suggestedFilename()), 'botão baixa o arquivo de logs (CSV)');
+      ok(t.includes('mais de 90 dias') && !!(await p.$('#logpw')), 'apagar logs antigos pede a senha do admin');
+      const v = await axeScan(p); ok(!v.length, 'página de logs sem problemas de acessibilidade ' + v.join('; '));
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

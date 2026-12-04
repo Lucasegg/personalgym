@@ -1,5 +1,6 @@
 // Painel admin: só usuários com papel "admin" no Neon Auth.
 import { userId, sql, json, roleOf, getSetting, safe } from './_lib/auth.js';
+import { audit } from './_lib/audit.js';
 import { paywallOn, priceCents, mpReady, promoCfg, trialDays, gymList } from './_lib/access.js';
 
 /** Admin: tudo. Colaborador: só a lista de pessoas com a situação (pagou, não pagou, cortesia...) e as mensagens. */
@@ -80,7 +81,8 @@ async function postHandler(req) {
   const g = await guard(req, true); if (g.res) return g.res;
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   // Colaborador só pode marcar mensagens como lidas; o resto (papéis, cortesias, preços, cobrança) é só do admin.
-  if (g.role !== 'admin' && b.action !== 'msgread') return json({ error: 'forbidden' }, 403);
+  if (g.role !== 'admin' && b.action !== 'msgread') { await audit(req, 'seguranca', 'colaborador_tentou_' + String(b.action || '').slice(0, 30), { severity: 'alta', userId: g.uid, status: 403 }); return json({ error: 'forbidden' }, 403); }
+  await audit(req, 'acao', 'admin_' + String(b.action || '').slice(0, 30), { userId: g.uid, detail: { id: b.id, role: b.role, on: b.on, open: b.open, cents: b.cents, months: b.months, days: b.days } });
   if (b.action === 'role') {
     if (typeof b.id !== 'string' || !['admin', 'colab', 'user'].includes(b.role)) return json({ error: 'bad_request' }, 400);
     if (b.id === g.uid && b.role !== 'admin') return json({ error: 'self_demote' }, 400);

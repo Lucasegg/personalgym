@@ -67,8 +67,22 @@ export function sameOrigin(req) {
   try { return new URL(o).host === new URL(req.url).host; } catch { return false; }
 }
 
+/** Envolve cada rota: bloqueia origem cruzada, procura padrões de ataque na URL e no corpo, e registra
+ *  acessos negados, limites excedidos e erros no log de segurança (painel admin → Logs). */
 export const safe = fn => async req => {
-  if (!sameOrigin(req)) return json({ error: 'forbidden_origin' }, 403);
-  try { return await fn(req); }
-  catch (e) { console.error('api_erro', e?.message || e); return json({ error: 'server' }, 500); }
+  const { audit, scan } = await import('./audit.js');
+  if (!sameOrigin(req)) { await audit(req, 'seguranca', 'origem_bloqueada', { severity: 'alta', status: 403, detail: { origin: req.headers.get('origin') } }); return json({ error: 'forbidden_origin' }, 403); }
+  let hits = scan(req.url);
+  if (!['GET', 'HEAD'].includes(req.method)) { try { hits = [...new Set([...hits, ...scan(await req.clone().text())])]; } catch { /* corpo ilegível */ } }
+  if (hits.length) await audit(req, 'seguranca', 'padrao_de_ataque', { severity: 'alta', detail: { tipos: hits.join(', ') } });
+  try {
+    const res = await fn(req);
+    if (res.status === 403 || res.status === 429 || res.status >= 500)
+      await audit(req, res.status >= 500 ? 'erro' : 'seguranca', res.status === 403 ? 'acesso_negado' : res.status === 429 ? 'limite_excedido' : 'erro_servidor', { severity: res.status >= 500 ? 'alta' : 'aviso', status: res.status });
+    return res;
+  } catch (e) {
+    console.error('api_erro', e?.message || e);
+    await audit(req, 'erro', 'excecao', { severity: 'alta', status: 500, detail: { msg: e?.message } });
+    return json({ error: 'server' }, 500);
+  }
 };

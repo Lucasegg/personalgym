@@ -48,7 +48,7 @@ const req = (path, { method = 'GET', token, body, headers = {} } = {}) => new Re
 });
 const J = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
 
-const admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
+const logs = await import('../api/logs.js'), admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
 const sql = neon(DB);
 await sql`SELECT public.ft_ci_reset()`;
 await sql`INSERT INTO ft_settings (key, value) VALUES ('paywall', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`;
@@ -198,6 +198,37 @@ ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail c
   await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'user' } })));
   r = await J(await admin.GET(req('/api/admin', { token: tU })));
   ok(r.status === 403, 'admin tira o papel de colaborador e o acesso ao painel some');
+
+  console.log('Logs de segurança');
+  await sql`DELETE FROM ft_audit`;
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'subscribe' }, headers: { origin: 'https://evil.example' } })));
+  await J(await pay.POST(req('/api/pay?x=1%27%20OR%201%3D1', { method: 'POST', token: tU, body: { action: 'check', nota: '<script>alert(1)</script>' } })));
+  await J(await admin.GET(req('/api/admin', { token: tT })));
+  let ev = await sql`SELECT event, kind, severity, detail FROM ft_audit ORDER BY id`;
+  ok(ev.some(e => e.event === 'origem_bloqueada' && e.severity === 'alta'), 'requisição de outro site fica registrada como alta');
+  ok(ev.some(e => e.event === 'padrao_de_ataque' && /sql_injection/.test(JSON.stringify(e.detail)) && /xss/.test(JSON.stringify(e.detail))), 'tentativa de SQL injection e XSS é detectada e registrada');
+  ok(ev.some(e => e.event === 'acesso_negado'), 'acesso negado ao painel fica registrado');
+  ok(!JSON.stringify(ev).includes('203.0.113'), 'o IP nunca é guardado em texto');
+  r = await J(await logs.GET(req('/api/logs?days=7', { token: tT })));
+  ok(r.status === 403, 'só o admin vê os logs');
+  r = await J(await logs.GET(req('/api/logs?days=7', { token: tA })));
+  ok(r.status === 200 && r.body.tiles.seg >= 3 && Array.isArray(r.body.perDay) && r.body.items.length >= 3 && r.body.meta.keepDays === 90, 'admin vê resumo, gráfico por dia e lista');
+  const csv = await logs.GET(req('/api/logs?format=csv&days=7', { token: tA }));
+  const ct = await csv.text();
+  ok(csv.status === 200 && /text\/csv/.test(csv.headers.get('content-type')) && /attachment/.test(csv.headers.get('content-disposition')) && ct.includes('origem_bloqueada'), 'admin baixa os logs em CSV');
+  r = await J(await logs.GET(req('/api/logs?format=csv', { token: tU })));
+  ok(r.status === 403, 'colaborador/usuário não baixa os logs');
+  await sql`INSERT INTO ft_audit (kind, event, at) VALUES ('acao', 'velho', now() - interval '120 days'), ('acao', 'recente', now() - interval '10 days')`;
+  const realFetch2 = globalThis.fetch; let pwTry = null;
+  globalThis.fetch = async (url, init = {}) => { const u = String(typeof url === 'string' ? url : url.url); if (u.includes('/sign-in/email')) { pwTry = JSON.parse(init.body).password; return new Response(JSON.stringify(pwTry === 'senha-certa' ? { token: 't' } : { code: 'INVALID' }), { status: pwTry === 'senha-certa' ? 200 : 401, headers: { 'content-type': 'application/json' } }); } if (u.includes('/sign-out')) return new Response('{}'); return realFetch2(url, init); };
+  r = await J(await logs.POST(req('/api/logs', { method: 'POST', token: tA, body: { action: 'purge', password: 'errada' } })));
+  ok(r.status === 401 && (await sql`SELECT count(*)::int AS n FROM ft_audit WHERE event = 'velho'`)[0].n === 1, 'senha errada não apaga nada (e fica registrada)');
+  r = await J(await logs.POST(req('/api/logs', { method: 'POST', token: tA, body: { action: 'purge', password: 'senha-certa' } })));
+  const left = await sql`SELECT event FROM ft_audit WHERE event IN ('velho', 'recente')`;
+  ok(r.status === 200 && r.body.deleted === 1 && left.length === 1 && left[0].event === 'recente', 'com a senha certa apaga só os logs com mais de 90 dias');
+  r = await J(await logs.POST(req('/api/logs', { method: 'POST', token: tU, body: { action: 'purge', password: 'senha-certa' } })));
+  ok(r.status === 403, 'só o admin pode apagar logs');
+  globalThis.fetch = realFetch2;
 
   console.log('Notificações e lembretes');
   r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));

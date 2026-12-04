@@ -211,11 +211,13 @@ async function addDays(uid, days, orderId = null) {
 /** Pagamento aprovado pela primeira vez: libera os dias e recompensa quem indicou. */
 async function afterPaid(uid, orderId, days) {
   await addDays(uid, days, orderId);
+  { const { audit } = await import('./audit.js'); await audit(null, 'acao', 'pagamento_aprovado', { userId: uid, detail: { pedido: String(orderId).slice(0, 8), dias: days } }); }
   try { await rewardReferral(uid, orderId); } catch (e) { console.error('indicacao', e?.message); }
 }
 
 /** Estorno: tira os dias daquele pagamento e desfaz a recompensa de indicação ligada a ele. */
 async function afterRefund(uid, orderId, days) {
+  { const { audit } = await import('./audit.js'); await audit(null, 'seguranca', 'estorno_ou_contestacao', { severity: 'aviso', userId: uid, detail: { pedido: String(orderId).slice(0, 8) } }); }
   await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${days}) WHERE user_id = ${uid} AND kind = 'pago' AND expires_at IS NOT NULL`;
   const r = await sql`UPDATE ft_referrals SET rewarded_at = NULL, order_id = NULL WHERE order_id = ${orderId}::uuid RETURNING referrer`;
   if (r.length) await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${REF_DAYS}) WHERE user_id = ${r[0].referrer} AND kind = 'pago' AND expires_at IS NOT NULL`;

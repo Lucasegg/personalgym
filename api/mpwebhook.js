@@ -1,6 +1,7 @@
 // Aviso do Mercado Pago (webhook): pagamento avulso, assinatura ou cobrança da assinatura.
 // Confere a assinatura do aviso (se configurada) e busca tudo na API com a nossa chave; nunca confia no corpo.
 import { json, safe } from './_lib/auth.js';
+import { audit } from './_lib/audit.js';
 import { confirmPaymentId, confirmSubNotice, mpReady, signatureOk } from './_lib/access.js';
 
 const TYPES = ['payment', 'subscription_preapproval', 'subscription_authorized_payment'];
@@ -14,7 +15,7 @@ async function postHandler(req) {
   const type = b.type || url.searchParams.get('type') || url.searchParams.get('topic');
   const id = String((b.data && b.data.id) || url.searchParams.get('data.id') || url.searchParams.get('id') || '');
   if (!TYPES.includes(type) || !id || id.length > 64) return json({ ok: true, ignored: true });
-  if (!signatureOk(req.headers.get('x-signature'), req.headers.get('x-request-id'), id)) return json({ ok: false }, 401);
+  if (!signatureOk(req.headers.get('x-signature'), req.headers.get('x-request-id'), id)) { await audit(req, 'seguranca', 'aviso_pagamento_assinatura_invalida', { severity: 'alta', status: 401 }); return json({ ok: false }, 401); }
   const now = Date.now();
   if (now - windowStart > 60e3) { windowStart = now; count = 0; }
   if (++count > 120) return json({ ok: false }, 429); // o Mercado Pago tenta de novo depois

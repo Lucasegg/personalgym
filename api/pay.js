@@ -1,6 +1,7 @@
 // Pagamento do acesso: situação do usuário, checkout avulso (Pix/cartão, 30 dias),
 // assinatura mensal no cartão (renova sozinha) e conferência da volta do Mercado Pago.
 import { userId, sql, json, safe } from './_lib/auth.js';
+import { audit } from './_lib/audit.js';
 import { ipHash, gymList, accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
 
 // Endereços antigos: quando o domínio novo estiver no ar, o app manda quem abrir por eles para o novo.
@@ -38,6 +39,7 @@ async function postHandler(req) {
   if (!uid) return json({ error: 'unauthorized' }, 401);
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   const origin = new URL(req.url).origin;
+  if (['checkout', 'subscribe', 'cancelsub'].includes(b.action)) await audit(req, 'acao', { checkout: 'abriu_pagamento', subscribe: 'abriu_assinatura', cancelsub: 'cancelou_assinatura' }[b.action], { userId: uid });
   if (b.action === 'checkout' || b.action === 'subscribe') {
     const a = await accessOf(uid);
     if (b.action === 'checkout' ? !a.canRenew : !a.canSubscribe) return json({ error: 'already' }, 409);

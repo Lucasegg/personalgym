@@ -1,6 +1,7 @@
 // Conta do próprio usuário (LGPD, art. 18): exclusão definitiva da conta e de todos os dados.
 import { userId, sql, json, isAdmin, safe } from './_lib/auth.js';
 import { cancelSubscription, mpReady } from './_lib/access.js';
+import { audit } from './_lib/audit.js';
 
 async function postHandler(req) {
   const uid = await userId(req);
@@ -18,6 +19,7 @@ async function postHandler(req) {
     try { await cancelSubscription(uid); } catch (e) { console.error('cancel_antes_excluir', e?.message); return json({ error: 'sub_active' }, 409); }
   }
   // função SECURITY DEFINER no banco: apaga treinos, estado, mensagens e o usuário (sessões em cascata)
+  await audit(req, 'acao', 'conta_excluida', { userId: uid, severity: 'aviso' });
   await sql`SELECT public.ft_delete_user(${uid})`;
   return json({ ok: true });
 }

@@ -3,6 +3,7 @@
 // Também aplica regras do app: cadastros podem ser fechados no painel admin e há limite de tentativas.
 import { createHash } from 'node:crypto';
 import { getSetting, sql } from './_lib/auth.js';
+import { audit, scan } from './_lib/audit.js';
 const UPSTREAM = process.env.NEON_AUTH_BASE_URL;
 const FWD_REQ = ['content-type', 'cookie', 'origin', 'authorization', 'accept', 'accept-language', 'user-agent', 'referer'];
 const DROP_RES = ['set-cookie', 'content-encoding', 'content-length', 'transfer-encoding', 'connection'];
@@ -36,7 +37,7 @@ async function handler(req) {
   // vercel.json reescreve /api/auth/<caminho> para /api/authproxy?__p=<caminho>
   const p = url.searchParams.get('__p') || '';
   url.searchParams.delete('__p');
-  if (!/^[A-Za-z0-9._\-\/]*$/.test(p) || p.includes('..')) return Response.json({ error: 'bad_path' }, { status: 400 });
+  if (!/^[A-Za-z0-9._\-\/]*$/.test(p) || p.includes('..')) { await audit(req, 'seguranca', 'caminho_invalido_login', { severity: 'alta', status: 400, detail: { p: p.slice(0, 120) } }); return Response.json({ error: 'bad_path' }, { status: 400 }); }
   const sub = p ? '/' + p.replace(/^\/+/, '') : '';
   if (sub.startsWith('/sign-up')) {
     let open = true;
@@ -50,7 +51,9 @@ async function handler(req) {
   if (kind) {
     ipH = h((req.headers.get('x-forwarded-for') || '').split(',')[0].trim());
     try { const j = JSON.parse(new TextDecoder().decode(body)); emH = h(String(j.email || '').trim().toLowerCase()); } catch {}
-    try { if (await overLimit(kind, ipH, emH)) return tooMany(); } catch (e) { console.error('limite_erro', e?.message); }
+    try { if (await overLimit(kind, ipH, emH)) { await audit(req, 'seguranca', kind === 'login' ? 'forca_bruta_login' : 'muitas_tentativas_' + kind, { severity: 'alta', status: 429 }); return tooMany(); } } catch (e) { console.error('limite_erro', e?.message); }
+    const hits = scan(new TextDecoder().decode(body || new Uint8Array()));
+    if (hits.length) await audit(req, 'seguranca', 'padrao_de_ataque', { severity: 'alta', detail: { tipos: hits.join(', '), em: kind } });
   }
   const headers = new Headers();
   for (const k of FWD_REQ) { const v = req.headers.get(k); if (v) headers.set(k, v); }
@@ -60,6 +63,8 @@ async function handler(req) {
   if (kind) {
     try {
       await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, email_hash, ok) VALUES (${kind}, ${ipH}, ${emH}, ${res.ok})`;
+      if (kind === 'login') await audit(req, res.ok ? 'acao' : 'seguranca', res.ok ? 'login' : 'login_falhou', { severity: res.ok ? 'info' : 'aviso', status: res.status });
+      else await audit(req, 'acao', kind === 'signup' ? (res.ok ? 'cadastro' : 'cadastro_falhou') : 'codigo_por_email', { status: res.status });
       if (Math.random() < 0.05) await sql`DELETE FROM ft_auth_attempts WHERE created_at < now() - interval '1 day'`;
     } catch (e) { console.error('registro_erro', e?.message); }
   }
