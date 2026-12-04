@@ -19,7 +19,7 @@ jobs:
       - name: Gera o site e confere se está atualizado
         run: |
           npm run bundle
-          git diff --exit-code -- index.html sw.js manifest.webmanifest auth.js || (echo "Rode 'npm run bundle' e faça commit dos arquivos gerados." && exit 1)
+          git diff --exit-code -- index.html sw.js manifest.webmanifest auth.js vercel.json || (echo "Rode 'npm run bundle' e faça commit dos arquivos gerados." && exit 1)
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Testes do servidor (cópia do banco sem dados reais)

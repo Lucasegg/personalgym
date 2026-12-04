@@ -70,4 +70,16 @@ self.addEventListener('notificationclick',e=>{e.notification.close();const u=new
  e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>{for(const c of l){if(new URL(c.url).origin===self.location.origin&&'focus' in c){c.navigate(u).catch(()=>{});return c.focus()}}return clients.openWindow(u)}))});
 """
 open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf-8').write(sw)
+
+# Política de segurança (CSP): só os scripts do próprio app rodam. Em vez de 'unsafe-inline', libera cada
+# script embutido pelo seu hash (SHA-256); um script injetado por XSS teria outro hash e seria bloqueado.
+import base64, hashlib, re as _re
+_html = open(os.path.join(OUT, 'index.html'), encoding='utf-8').read()
+_hashes = ["'sha256-" + base64.b64encode(hashlib.sha256(m.encode('utf-8')).digest()).decode() + "'" for m in _re.findall(r'<script>(.*?)</script>', _html, _re.S)]
+_vp = os.path.join(OUT, 'vercel.json'); _v = json.load(open(_vp, encoding='utf-8'))
+for _h in _v['headers']:
+    for _x in _h['headers']:
+        if _x['key'] == 'Content-Security-Policy':
+            _x['value'] = _re.sub(r"script-src [^;]*", "script-src 'self' " + ' '.join(_hashes), _x['value'])
+json.dump(_v, open(_vp, 'w', encoding='utf-8'), indent=2, ensure_ascii=False); open(_vp, 'a').write('\n')
 print('ok')

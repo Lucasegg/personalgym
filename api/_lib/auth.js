@@ -49,7 +49,17 @@ export async function getSetting(key, fallback) {
   return r ? r.value : fallback;
 }
 
+/** Escrita (POST etc.) vinda do navegador precisa ser do próprio site: o cabeçalho Origin, quando existe,
+ *  tem de ser o mesmo endereço. Avisos servidor-a-servidor (Mercado Pago, cron) não mandam Origin. */
+export function sameOrigin(req) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
+  const o = req.headers.get('origin');
+  if (!o || o === 'null') return !o;
+  try { return new URL(o).host === new URL(req.url).host; } catch { return false; }
+}
+
 export const safe = fn => async req => {
+  if (!sameOrigin(req)) return json({ error: 'forbidden_origin' }, 403);
   try { return await fn(req); }
   catch (e) { console.error('api_erro', e?.message || e); return json({ error: 'server' }, 500); }
 };

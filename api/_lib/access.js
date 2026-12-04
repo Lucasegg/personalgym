@@ -3,6 +3,10 @@
 // sempre busca o pagamento na API do Mercado Pago e confere status, moeda, valor e pedido.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sql, isAdmin, getSetting } from './auth.js';
+import { createHash } from 'node:crypto';
+
+/** Hash do IP de quem fez a requisição (não guardamos o IP em si). */
+export const ipHash = req => { const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim(); return ip ? createHash('sha256').update((process.env.NEON_AUTH_JWKS_URL || 'gymguia') + '|' + ip).digest('hex').slice(0, 32) : null; };
 
 const MP = 'https://api.mercadopago.com';
 export const DEFAULT_PRICE = 1500; // R$ 15,00 por mês
@@ -43,13 +47,21 @@ export async function promoCfg() {
 export async function trialDays() { const d = Number(await getSetting('trial_days', DEFAULT_TRIAL)); return Number.isInteger(d) && d >= 0 && d <= 30 ? d : DEFAULT_TRIAL; }
 
 /** Conta nova (sem acesso registrado e sem nenhum pagamento): começa o teste grátis uma única vez. */
-async function startTrial(uid) {
+async function startTrial(uid, ipH) {
   const days = await trialDays();
   if (!days || await isAdmin(uid)) return null;
+  // Contra contas falsas em série: só com e-mail confirmado e no máximo 3 testes por rede (IP) em 30 dias.
+  const [u] = await sql`SELECT "emailVerified" AS ok FROM neon_auth."user" WHERE id::text = ${uid}`;
+  if (!u || !u.ok) return { verify: true };
+  if (ipH) {
+    const [c] = await sql`SELECT count(*)::int AS n FROM ft_auth_attempts WHERE kind = 'trial' AND ip_hash = ${ipH} AND created_at > now() - interval '30 days'`;
+    if (c.n >= 3) return null;
+  }
   const [o] = await sql`SELECT 1 FROM ft_orders WHERE user_id = ${uid} AND status IN ('pago', 'estornado') LIMIT 1`;
   if (o) return null;
   const [a] = await sql`INSERT INTO ft_access (user_id, kind, note, expires_at) VALUES (${uid}, 'teste', 'teste grátis', now() + make_interval(days => ${days}))
     ON CONFLICT (user_id) DO NOTHING RETURNING kind, expires_at`;
+  if (a && ipH) await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, ok) VALUES ('trial', ${ipH}, true)`;
   return a || null;
 }
 
@@ -64,12 +76,12 @@ export async function priceFor(uid) {
 
 /** Situação de acesso do usuário: { paywall, has, kind, price, mp, expires, days, canRenew }.
  *  Mensalidade: acesso "pago" vale até expires; cortesia e conta antiga não vencem; admin sempre entra. */
-export async function accessOf(uid) {
+export async function accessOf(uid, ipH = null) {
   const [on, pf] = await Promise.all([paywallOn(), priceFor(uid)]);
   const out = { trial: await trialDays(), paywall: on, price: pf.price, base: pf.base, promo: pf.promo, promoLeft: pf.promoLeft, paidCount: pf.paid, period: DAYS, mp: mpReady(), has: true, kind: null, expires: null, days: null, canRenew: false };
   if (!uid) return { ...out, has: false };
   let [[a], sub] = await Promise.all([sql`SELECT kind, expires_at FROM ft_access WHERE user_id = ${uid}`, currentSub(uid)]);
-  if (!a && on) a = await startTrial(uid);
+  if (!a && on) { const t = await startTrial(uid, ipH); if (t && t.verify) out.verify = true; else a = t; }
   if (a) {
     out.kind = a.kind;
     if (a.expires_at) { out.expires = new Date(a.expires_at).toISOString(); out.days = Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5); }

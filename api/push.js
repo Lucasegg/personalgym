@@ -2,6 +2,8 @@
 import { userId, sql, json, safe } from './_lib/auth.js';
 import { vapidPublic, sendPush } from './_lib/notify.js';
 
+// Serviços de push dos navegadores (Chrome/Android, Firefox, Safari/iPhone, Edge/Windows).
+const PUSH_HOST = /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\//i;
 const okDays = d => Array.isArray(d) ? [...new Set(d.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort() : null;
 
 /** GET: chave pública, dias escolhidos e quantos aparelhos recebem. */
@@ -22,7 +24,7 @@ async function postHandler(req) {
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
   if (b.action === 'subscribe') {
     const s = b.sub || {}, k = s.keys || {};
-    if (typeof s.endpoint !== 'string' || !/^https:\/\//.test(s.endpoint) || s.endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string' || k.p256dh.length > 200 || k.auth.length > 100) return json({ error: 'bad_request' }, 400);
+    if (typeof s.endpoint !== 'string' || !PUSH_HOST.test(s.endpoint) || s.endpoint.length > 1000 || typeof k.p256dh !== 'string' || typeof k.auth !== 'string' || k.p256dh.length > 200 || k.auth.length > 100) return json({ error: 'bad_request' }, 400);
     await sql`INSERT INTO ft_push (endpoint, user_id, p256dh, auth) VALUES (${s.endpoint}, ${uid}, ${k.p256dh}, ${k.auth})
       ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, fails = 0`;
     // Máximo de 10 aparelhos por conta: remove os mais antigos.

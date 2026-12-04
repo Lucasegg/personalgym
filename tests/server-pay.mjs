@@ -1,6 +1,7 @@
 // Testes do servidor: assinatura no cartão, indicação, avisos e lembretes (Mercado Pago e Resend simulados).
 // Roda só na cópia ci-testes do banco (sem dados reais), como tests/server.mjs.
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { neon } from '@neondatabase/serverless';
 
@@ -123,6 +124,15 @@ try {
   console.log('Teste grátis');
   r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'trial', days: 7 } })));
   ok(r.status === 200, 'admin liga o teste grátis de 7 dias');
+  await sql`UPDATE neon_auth."user" SET "emailVerified" = false WHERE id::text = ${TEMP}`;
+  r = await J(await pay.GET(req('/api/pay', { token: tT })));
+ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail confirmado, o teste grátis não começa (pede confirmação)');
+  await sql`UPDATE neon_auth."user" SET "emailVerified" = true WHERE id::text = ${TEMP}`;
+  const iph = createHash('sha256').update(process.env.NEON_AUTH_JWKS_URL + '|203.0.113.9').digest('hex').slice(0, 32);
+  for (let i = 0; i < 3; i++) await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, ok) VALUES ('trial', ${iph}, true)`;
+  r = await J(await pay.GET(req('/api/pay', { token: tT, headers: { 'x-forwarded-for': '203.0.113.9' } })));
+  ok(r.body.has === false, 'mesmo IP com 3 testes no mês não ganha outro');
+  await sql`DELETE FROM ft_auth_attempts WHERE kind = 'trial'`;
   r = await J(await pay.GET(req('/api/pay', { token: tT })));
   ok(r.body.has === true && r.body.kind === 'teste' && r.body.days === 7 && r.body.canSubscribe === true && r.body.canRenew === true, 'conta nova entra direto no teste grátis de 7 dias e pode ativar durante o teste');
   await sql`UPDATE ft_access SET expires_at = now() - interval '1 hour' WHERE user_id = ${TEMP}`;
@@ -134,8 +144,41 @@ try {
   ok(r.status === 200 && r.body.stats && typeof r.body.stats.mes === 'number' && r.body.stats.cartao === 0 && r.body.stats.refEntraram === 1 && r.body.trial === 7 && Array.isArray(r.body.stats.meses), 'painel recebe os números de vendas, assinantes e indicações');
   ok(r.body.stats.mes === 999 * 2 && r.body.stats.meses[0].n === 2, 'recebido no mês soma as cobranças pagas (sem as estornadas)');
 
+  console.log('Segurança (bug bounty)');
+  const cross = (path, mod, body, token) => mod.POST(req(path, { method: 'POST', token, body, headers: { origin: 'https://site-malicioso.com' } }));
+  r = await J(await cross('/api/pay', pay, { action: 'subscribe' }, tU));
+  ok(r.status === 403, 'requisição vinda de outro site é bloqueada (CSRF)');
+  r = await J(await cross('/api/admin', admin, { action: 'paywall', on: false }, tA));
+  ok(r.status === 403, 'nem o admin aceita comando vindo de outro site');
+  r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tU, body: { action: 'grant', id: USER } })));
+  ok(r.status === 403, 'usuário comum não consegue se dar cortesia pelo painel');
+  r = await J(await admin.GET(req('/api/admin', { token: tU })));
+  ok(r.status === 403, 'usuário comum não lê a lista de usuários');
+  r = await J(await pay.GET(req('/api/pay', { token: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJhYWFhYWFhYS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.' })));
+  ok(r.body && r.body.has === undefined, 'token falsificado (sem assinatura) não identifica ninguém');
+  const [ord] = await sql`INSERT INTO ft_orders (user_id, price_cents) VALUES (${ADMIN}, 1) RETURNING id`;
+  MP.payments.push({ id: 7001, status: 'approved', currency_id: 'BRL', transaction_amount: 0.01, external_reference: ord.id });
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check', order: ord.id } })));
+  const [o2] = await sql`SELECT status FROM ft_orders WHERE id = ${ord.id}`;
+  ok(o2.status === 'aberto', 'não dá para conferir/usar pedido de outra conta (IDOR)');
+  const before7 = await daysOf(USER);
+  r = await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'checkout', price: 1, cents: 1, amount: 0.01 } })));
+  const [o3] = await sql`SELECT price_cents FROM ft_orders WHERE user_id = ${USER} AND status = 'aberto' ORDER BY created_at DESC LIMIT 1`;
+  ok(!o3 || o3.price_cents >= 999, 'preço mandado pelo navegador é ignorado (o servidor define o valor)');
+  MP.payments.push({ id: 7002, status: 'approved', currency_id: 'USD', transaction_amount: 15, external_reference: 'sub-' + subId });
+  MP.payments.push({ id: 7003, status: 'pending', currency_id: 'BRL', transaction_amount: 15, external_reference: 'sub-' + subId });
+  await sql`UPDATE ft_subs SET status = 'ativa' WHERE id = ${subId}`;
+  await J(await pay.POST(req('/api/pay', { method: 'POST', token: tU, body: { action: 'check' } })));
+  const [o4] = await sql`SELECT count(*)::int AS n FROM ft_orders WHERE mp_payment_id IN ('7002', '7003') AND status = 'pago'`;
+  ok(o4.n === 0, 'pagamento em outra moeda ou ainda pendente não libera acesso');
+  await sql`UPDATE ft_subs SET status = 'cancelada' WHERE id = ${subId}`;
+  r = await J(await push.POST(req('/api/push', { method: 'POST', token: tU, body: { action: 'subscribe', sub: { endpoint: 'https://169.254.169.254/latest/meta-data', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } } } })));
+  ok(r.status === 400, 'endereço de notificação fora dos serviços de push é recusado (SSRF)');
+  r = await J(await hook.POST(req('/api/mpwebhook', { method: 'POST', body: { type: 'payment', data: { id: "1 OR 1=1" } } })));
+  ok(r.status === 200 && MP.payments.length > 0, 'aviso com id malicioso é ignorado sem erro');
+
   console.log('Notificações e lembretes');
-  r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));
+  r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));
   const [pr] = await sql`SELECT days, enabled FROM ft_reminders WHERE user_id = ${TEMP}`;
   ok(r.status === 200 && pr.enabled && pr.days.join() === '1,3,5', 'aparelho inscrito e dias do lembrete salvos (dias inválidos ignorados)');
   r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'http://inseguro/abc', keys: { p256dh: 'k', auth: 'a' } } } })));

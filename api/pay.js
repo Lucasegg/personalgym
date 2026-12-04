@@ -1,7 +1,7 @@
 // Pagamento do acesso: situação do usuário, checkout avulso (Pix/cartão, 30 dias),
 // assinatura mensal no cartão (renova sozinha) e conferência da volta do Mercado Pago.
 import { userId, sql, json, safe } from './_lib/auth.js';
-import { gymList, accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
+import { ipHash, gymList, accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
 
 // Endereços antigos: quando o domínio novo estiver no ar, o app manda quem abrir por eles para o novo.
 const NEW_SITE = 'https://gymguia.com.br';
@@ -29,7 +29,7 @@ async function getHandler(req) {
   const uid = await userId(req);
   if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial, gyms: await gymList(), moveTo: await moveTo(req) }); }
   if (mpReady()) { try { await syncUserSubs(uid, 600); } catch (e) { console.error('sync_assinatura', e?.message); } }
-  return json({ ...(await accessOf(uid)), gyms: await gymList(), moveTo: await moveTo(req) });
+  return json({ ...(await accessOf(uid, ipHash(req))), gyms: await gymList(), moveTo: await moveTo(req) });
 }
 
 /** POST { action: 'checkout' } → { url } | 'subscribe' { email? } → { url } | 'cancelsub' | 'check' { order? }. */
@@ -58,7 +58,7 @@ async function postHandler(req) {
   }
   if (b.action === 'check') {
     if (mpReady()) { try { await checkOrders(uid, typeof b.order === 'string' ? b.order : null); } catch (e) { console.error('check', e?.message); } }
-    return json(await accessOf(uid));
+    return json(await accessOf(uid, ipHash(req)));
   }
   return json({ error: 'bad_action' }, 400);
 }
