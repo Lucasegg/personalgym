@@ -38,6 +38,15 @@ export async function userId(req) {
 export const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 
 
+/** Papel da pessoa: 'admin', 'colab' (colaborador da equipe) ou 'user'. */
+export async function roleOf(uid) {
+  if (!uid) return 'user';
+  const [u] = await sql`SELECT role, banned FROM neon_auth."user" WHERE id::text = ${uid}`;
+  if (!u || u.banned) return 'user';
+  const r = String(u.role || '').split(',').map(x => x.trim());
+  return r.includes('admin') ? 'admin' : r.includes('colab') ? 'colab' : 'user';
+}
+
 export async function isAdmin(uid) {
   if (!uid) return false;
   const [u] = await sql`SELECT role, banned FROM neon_auth."user" WHERE id::text = ${uid}`;

@@ -2,7 +2,7 @@
 // Regra de ouro: nada é liberado pelo que o navegador ou o aviso (webhook) dizem — o servidor
 // sempre busca o pagamento na API do Mercado Pago e confere status, moeda, valor e pedido.
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { sql, isAdmin, getSetting } from './auth.js';
+import { sql, isAdmin, roleOf, getSetting } from './auth.js';
 import { createHash } from 'node:crypto';
 
 /** Hash do IP de quem fez a requisição (não guardamos o IP em si). */
@@ -49,7 +49,7 @@ export async function trialDays() { const d = Number(await getSetting('trial_day
 /** Conta nova (sem acesso registrado e sem nenhum pagamento): começa o teste grátis uma única vez. */
 async function startTrial(uid, ipH) {
   const days = await trialDays();
-  if (!days || await isAdmin(uid)) return null;
+  if (!days || (await roleOf(uid)) !== 'user') return null;
   // Contra contas falsas em série: só com e-mail confirmado e no máximo 3 testes por rede (IP) em 30 dias.
   const [u] = await sql`SELECT "emailVerified" AS ok FROM neon_auth."user" WHERE id::text = ${uid}`;
   if (!u || !u.ok) return { verify: true };
@@ -93,8 +93,9 @@ export async function accessOf(uid, ipH = null) {
   const valid = !!a && (!a.expires_at || limit > Date.now());
   out.canRenew = on && !subOn && (!valid || ((a.kind === 'pago' || a.kind === 'teste') && out.days <= RENEW_DAYS));
   out.canSubscribe = on && !subOn && (!a || a.kind === 'pago' || a.kind === 'teste' || !valid);
+  const role = await roleOf(uid);
+  if (role !== 'user') { out.kind = role; out.has = true; out.canRenew = false; out.canSubscribe = false; return out; } // admin e colaborador da equipe entram sem pagar
   if (!on || valid) return out;
-  if (await isAdmin(uid)) { out.kind = 'admin'; out.canRenew = false; return out; }
   return { ...out, has: false };
 }
 

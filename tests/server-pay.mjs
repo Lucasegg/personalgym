@@ -177,6 +177,28 @@ ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail c
   r = await J(await hook.POST(req('/api/mpwebhook', { method: 'POST', body: { type: 'payment', data: { id: "1 OR 1=1" } } })));
   ok(r.status === 200 && MP.payments.length > 0, 'aviso com id malicioso é ignorado sem erro');
 
+  console.log('Colaborador da equipe');
+  r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'colab' } })));
+  ok(r.status === 200, 'admin torna alguém colaborador');
+  r = await J(await admin.GET(req('/api/admin', { token: tU })));
+  const fin = JSON.stringify(r.body);
+  ok(r.status === 200 && r.body.limited === true && Array.isArray(r.body.users) && r.body.users.every(u => typeof u.situacao === 'string'), 'colaborador vê a lista com a situação de cada pessoa');
+  ok(!('stats' in r.body) && !('orders' in r.body) && !('price' in r.body) && !('promo' in r.body) && !('gyms' in r.body) && !/price_cents|access_until|access_note|"mes"|total/.test(fin), 'colaborador não recebe valores, vendas, datas de pagamento nem configurações');
+  for (const body of [{ action: 'grant', id: TEMP }, { action: 'revoke', id: TEMP }, { action: 'role', id: TEMP, role: 'admin' }, { action: 'role', id: USER, role: 'admin' }, { action: 'price', cents: 100 }, { action: 'promo', cents: 100, months: 1 }, { action: 'paywall', on: false }, { action: 'trial', days: 30 }, { action: 'gyms', gyms: [] }, { action: 'signup', open: false }]) {
+    r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tU, body })));
+    ok(r.status === 403, 'colaborador não consegue: ' + body.action + (body.role ? ' → ' + body.role : ''));
+  }
+  const [mm] = await sql`INSERT INTO ft_messages (name, email, subject, body) VALUES ('Ana', 'a@a.com', 'Dúvida', 'mensagem de teste') RETURNING id`;
+  r = await J(await admin.POST(req('/api/admin', { method: 'POST', token: tU, body: { action: 'msgread', id: mm.id, read: true } })));
+  ok(r.status === 200, 'colaborador pode marcar mensagens como lidas');
+  r = await J(await pay.GET(req('/api/pay', { token: tU })));
+  ok(r.body.has === true && r.body.kind === 'colab', 'colaborador usa o app sem pagar');
+  r = await J(await admin.GET(req('/api/admin', { token: tT })));
+  ok(r.status === 403, 'usuário comum continua sem acesso ao painel');
+  await J(await admin.POST(req('/api/admin', { method: 'POST', token: tA, body: { action: 'role', id: USER, role: 'user' } })));
+  r = await J(await admin.GET(req('/api/admin', { token: tU })));
+  ok(r.status === 403, 'admin tira o papel de colaborador e o acesso ao painel some');
+
   console.log('Notificações e lembretes');
   r = await J(await push.POST(req('/api/push', { method: 'POST', token: tT, body: { action: 'subscribe', sub: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k'.repeat(87), auth: 'a'.repeat(22) } }, days: [1, 3, 5, 9, 'x'] } })));
   const [pr] = await sql`SELECT days, enabled FROM ft_reminders WHERE user_id = ${TEMP}`;

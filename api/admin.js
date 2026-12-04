@@ -1,12 +1,26 @@
 // Painel admin: só usuários com papel "admin" no Neon Auth.
-import { userId, sql, json, isAdmin, getSetting, safe } from './_lib/auth.js';
+import { userId, sql, json, roleOf, getSetting, safe } from './_lib/auth.js';
 import { paywallOn, priceCents, mpReady, promoCfg, trialDays, gymList } from './_lib/access.js';
 
-async function guard(req) {
+/** Admin: tudo. Colaborador: só a lista de pessoas com a situação (pagou, não pagou, cortesia...) e as mensagens. */
+async function guard(req, allowColab = false) {
   const uid = await userId(req);
   if (!uid) return { res: json({ error: 'unauthorized' }, 401) };
-  if (!(await isAdmin(uid))) return { res: json({ error: 'forbidden' }, 403) };
-  return { uid };
+  const role = await roleOf(uid);
+  if (role === 'admin' || (allowColab && role === 'colab')) return { uid, role };
+  return { res: json({ error: 'forbidden' }, 403) };
+}
+
+/** Situação de acesso para o colaborador ver (sem valores, datas de pagamento ou pedidos). */
+function situacao(u) {
+  const r = String(u.role || '');
+  if (r.includes('admin')) return 'admin';
+  if (r.includes('colab')) return 'colaborador';
+  if (u.access === 'cortesia') return 'cortesia';
+  if (u.access === 'antigo') return 'conta antiga';
+  if (u.access === 'teste') return u.access_until && new Date(u.access_until) > new Date() ? 'teste grátis' : 'teste encerrado';
+  if (u.access === 'pago') return u.access_until && new Date(u.access_until) > new Date() ? 'pagou (em dia)' : 'não pagou (vencida)';
+  return 'não pagou';
 }
 
 /** Números de vendas e assinantes para o painel (meses no fuso de Brasília). */
@@ -41,7 +55,7 @@ async function stats() {
 }
 
 async function getHandler(req) {
-  const g = await guard(req); if (g.res) return g.res;
+  const g = await guard(req, true); if (g.res) return g.res;
   const users = await sql`
     SELECT u.id::text AS id, u.name, u.email, coalesce(u.role,'user') AS role, u."createdAt" AS created,
       (SELECT count(*) FROM ft_logs l WHERE l.user_id = u.id::text AND NOT l.deleted)::int AS logs,
@@ -51,6 +65,10 @@ async function getHandler(req) {
       (SELECT s.status FROM ft_subs s WHERE s.user_id = u.id::text ORDER BY (s.status = 'ativa') DESC, s.created_at DESC LIMIT 1) AS sub,
       (SELECT count(*) FROM ft_referrals r WHERE r.referrer = u.id::text AND r.rewarded_at IS NOT NULL)::int AS refs
     FROM neon_auth."user" u LEFT JOIN ft_access a ON a.user_id = u.id::text ORDER BY u."createdAt"`;
+  if (g.role === 'colab') {
+    const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
+    return json({ limited: true, me: g.uid, users: users.map(u => ({ id: u.id, name: u.name, email: u.email, role: u.role, created: u.created, logs: u.logs, last: u.last, situacao: situacao(u) })), messages });
+  }
   const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, (o.sub_id IS NOT NULL) AS sub, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
   const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
@@ -59,10 +77,12 @@ async function getHandler(req) {
 
 // { action: 'role', id, role: 'admin' | 'user' }  ou  { action: 'signup', open: boolean }
 async function postHandler(req) {
-  const g = await guard(req); if (g.res) return g.res;
+  const g = await guard(req, true); if (g.res) return g.res;
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_json' }, 400); }
+  // Colaborador só pode marcar mensagens como lidas; o resto (papéis, cortesias, preços, cobrança) é só do admin.
+  if (g.role !== 'admin' && b.action !== 'msgread') return json({ error: 'forbidden' }, 403);
   if (b.action === 'role') {
-    if (typeof b.id !== 'string' || !['admin', 'user'].includes(b.role)) return json({ error: 'bad_request' }, 400);
+    if (typeof b.id !== 'string' || !['admin', 'colab', 'user'].includes(b.role)) return json({ error: 'bad_request' }, 400);
     if (b.id === g.uid && b.role !== 'admin') return json({ error: 'self_demote' }, 400);
     const [r] = await sql`SELECT public.ft_set_role(${b.id}, ${b.role}) AS n`;
     if (!r.n) return json({ error: 'not_found' }, 404);

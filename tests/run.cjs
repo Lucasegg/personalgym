@@ -406,6 +406,19 @@ async function page(b, opts = {}) {
       ok(!(await p.textContent('main')).includes('Treino ajustado'), 'o ajuste vale só para o treino de hoje (Plano mostra a prescrição normal)');
       ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
 
+    console.log('Colaborador: painel da equipe sem financeiro');
+    { const p = await page(b); await user(p, { email: 'colab@teste.com', id: 'id-col', name: 'Col' }); await p.goto(M + '#admin'); await p.waitForSelector('h2:has-text("Painel da equipe")', { timeout: 8000 }); await p.waitForTimeout(300);
+      const t = await p.textContent('#view');
+      ok(t.includes('pagou (em dia)') && t.includes('não pagou (vencida)') && t.includes('cortesia') && t.includes('colaborador'), 'colaborador vê quem pagou, quem não pagou, cortesias e equipe');
+      ok(!/R\$|Cobrança de acesso|Mensalidade \(R\$\)|recebido este mês/i.test(t) && !(await p.$('.stats, #admprice, #admtrial')), 'colaborador não vê valores, vendas nem configurações de cobrança');
+      ok(!(await p.$('[data-rsel], [data-a=admgrant], [data-a=admrevoke], [data-a=admrole], #admprice')), 'colaborador não tem botões para mudar papel, cortesia ou preço');
+      ok((await p.textContent('#view')).includes('Como troco a academia?'), 'colaborador vê as mensagens do Fale com a equipe');
+      await p.click('.acct summary'); ok((await p.textContent('.acct .menu')).includes('Painel da equipe') && !(await p.textContent('.acct .menu')).includes('Painel admin'), 'menu mostra "Painel da equipe"');
+      let v = await axeScan(p); ok(!v.length, 'painel da equipe sem problemas de acessibilidade ' + v.join('; '));
+      const q = await page(b); await user(q); await q.goto(M + '#admin'); await q.waitForSelector('[data-rsel]', { timeout: 8000 });
+      ok((await q.$$eval('[data-rsel] option', o => o.map(x => x.textContent))).includes('Colaborador'), 'admin escolhe o papel: usuário, colaborador ou admin');
+      ok(!p.errs.length && !q.errs.length, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

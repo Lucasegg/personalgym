@@ -1,0 +1,2 @@
+-- Papel "colab" (colaborador da equipe): só troca a função que muda papéis; nenhum dado é alterado.
+CREATE OR REPLACE FUNCTION public.ft_set_role(p_uid text, p_role text) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog', 'public' AS $function$ DECLARE n integer; BEGIN IF p_role NOT IN ('admin','colab','user') THEN RAISE EXCEPTION 'invalid role'; END IF; UPDATE neon_auth."user" SET role = p_role, "updatedAt" = now() WHERE id::text = p_uid; GET DIAGNOSTICS n = ROW_COUNT; RETURN n; END $function$;

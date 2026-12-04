@@ -1,5 +1,5 @@
 // API de sincronização: identifica o usuário (JWT ou cookie de sessão) e lê/grava só os dados dele.
-import { userId, sql, json, isAdmin, safe } from './_lib/auth.js';
+import { userId, sql, json, roleOf, safe } from './_lib/auth.js';
 import { accessOf, ipHash } from './_lib/access.js';
 
 const MAX_BODY = 200 * 1024;
@@ -9,11 +9,11 @@ async function getHandler(req) {
   if (!uid) return json({ error: 'unauthorized' }, 401);
   const access = await accessOf(uid, ipHash(req));
   // Sem acesso (cobrança ligada e não pagou): não entrega dados; o app mostra a tela de pagamento.
-  if (!access.has) return json({ isAdmin: false, access, state: null, stateUpdatedAt: 0, logs: [], deleted: [] });
+  if (!access.has) return json({ isAdmin: false, role: 'user', access, state: null, stateUpdatedAt: 0, logs: [], deleted: [] });
   const [st] = await sql`SELECT body, updated_at FROM ft_state WHERE user_id = ${uid}`;
   const logs = await sql`SELECT id, body, deleted FROM ft_logs WHERE user_id = ${uid}`;
   return json({
-    isAdmin: await isAdmin(uid),
+    ...(await (async () => { const role = await roleOf(uid); return { isAdmin: role === 'admin', role }; })()),
     access,
     state: st ? st.body : null,
     stateUpdatedAt: st ? Number(st.updated_at) : 0,
