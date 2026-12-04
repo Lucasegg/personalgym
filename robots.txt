@@ -1,0 +1,6 @@
+# GymGuia
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://gymguia.com.br/sitemap.xml
