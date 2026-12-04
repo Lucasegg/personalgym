@@ -971,7 +971,7 @@ function calHTML(){const wk=weeksBack(12),t=todayISO();return `<div class="cal">
 function printFicha(){const f=ficha(),sp=split(),w=Math.max(curWeek(),readaptWeeks()),g=G[S.perfil.obj],nm=acct.user&&acct.user.name?acct.user.name:'';
  const el=$('#printable');el.innerHTML=`<div class="pr-h"><div><b>GymGuia · Ficha ${f.n}</b><div>${esc(nm)}${nm?' · ':''}${esc(g.n)} · ${S.perfil.dias}× por semana · desde ${fmtD(f.d)}</div></div><div style="font-size:10pt">Anote a carga (kg) de cada semana<br>RIR = repetições que ainda sobrariam</div></div>
  ${sp.map(x=>`<h3 style="margin:8px 0 2px;font:700 16pt 'Barlow Condensed',sans-serif">Treino ${x.letra} · ${esc(x.nome)}</h3><table class="pr-t"><thead><tr><th>Exercício</th><th>Séries × reps</th><th>RIR</th><th>Descanso</th><th class="w">Sem 1</th><th class="w">Sem 2</th><th class="w">Sem 3</th><th class="w">Sem 4</th></tr></thead><tbody>${x.slots.map((sl,i)=>{const v=variant(x.i,i,sl),pr=prescribe({...sl,tv:isTempo(sl.p,v)},i,w);return `<tr><td>${esc(vname(vid(sl.p,v)))}</td><td>${pr.sets} × ${esc(pr.reps)}</td><td>${isTempo(sl.p,v)?'postura':pr.rir}</td><td>${isTempo(sl.p,v)?'45–60 s':pr.rest[1]}</td><td></td><td></td><td></td><td></td></tr>`}).join('')}</tbody></table>`).join('')}
- <p style="font-size:9pt">Aqueça 8–10 min antes. Pare em caso de dor articular. Gerado em ${fmtD(todayISO())} · personalgym-app.vercel.app</p>`;
+ <p style="font-size:9pt">Aqueça 8–10 min antes. Pare em caso de dor articular. Gerado em ${fmtD(todayISO())} · gymguia.com.br</p>`;
  try{window.print()}catch(e){}}
 const RDAYS=[['MO','Seg'],['TU','Ter'],['WE','Qua'],['TH','Qui'],['FR','Sex'],['SA','Sáb'],['SU','Dom']],RDEF={2:['MO','TH'],3:['MO','WE','FR'],4:['MO','TU','TH','FR'],5:['MO','TU','WE','TH','FR'],6:['MO','TU','WE','TH','FR','SA']};
 const REM={};
@@ -987,8 +987,8 @@ function downloadICS(){const [hh,mm]=(REM.time||'18:00').split(':').map(n=>parse
  const ds=`${first.getFullYear()}${pad(first.getMonth()+1)}${pad(first.getDate())}`,end=hh+1>23?[23,59]:[hh+1,mm];
  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GymGuia//Lembretes//PT-BR','CALSCALE:GREGORIAN','METHOD:PUBLISH',
   'BEGIN:VTIMEZONE','TZID:America/Sao_Paulo','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:-0300','TZOFFSETTO:-0300','TZNAME:-03','END:STANDARD','END:VTIMEZONE',
-  'BEGIN:VEVENT','UID:treino-'+Date.now()+'@personalgym-app.vercel.app','DTSTAMP:'+stamp,`DTSTART;TZID=America/Sao_Paulo:${ds}T${pad(hh)}${pad(mm)}00`,`DTEND;TZID=America/Sao_Paulo:${ds}T${pad(end[0])}${pad(end[1])}00`,
-  'RRULE:FREQ=WEEKLY;BYDAY='+REM.days.join(','),'SUMMARY:Treino · GymGuia','DESCRIPTION:Hora do treino! Abra o app: https://personalgym-app.vercel.app/#hoje','URL:https://personalgym-app.vercel.app/#hoje',
+  'BEGIN:VEVENT','UID:treino-'+Date.now()+'@gymguia.com.br','DTSTAMP:'+stamp,`DTSTART;TZID=America/Sao_Paulo:${ds}T${pad(hh)}${pad(mm)}00`,`DTEND;TZID=America/Sao_Paulo:${ds}T${pad(end[0])}${pad(end[1])}00`,
+  'RRULE:FREQ=WEEKLY;BYDAY='+REM.days.join(','),'SUMMARY:Treino · GymGuia','DESCRIPTION:Hora do treino! Abra o app: https://gymguia.com.br/#hoje','URL:https://gymguia.com.br/#hoje',
   'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Treino · GymGuia','TRIGGER:-PT'+(+REM.ant||0)+'M','END:VALARM','END:VEVENT','END:VCALENDAR'];
  const blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='lembretes-treino-gymguia.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
  S.perfil.lemb={days:[...REM.days],time:REM.time,ant:+REM.ant};saveState();REM.msg='Arquivo baixado. Abra-o para adicionar ao seu calendário.';render()}

@@ -26,13 +26,13 @@ head = f"""<!doctype html>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="canonical" href="https://personalgym-app.vercel.app/">
+<link rel="canonical" href="https://gymguia.com.br/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="GymGuia">
 <meta property="og:title" content="GymGuia · Seu personal de bolso">
 <meta property="og:description" content="Plano de treino para o seu objetivo, readaptação após pausa, cargas sugeridas e acompanhamento da evolução. Em qualquer academia.">
-<meta property="og:url" content="https://personalgym-app.vercel.app/">
-<meta property="og:image" content="https://personalgym-app.vercel.app/og.png">
+<meta property="og:url" content="https://gymguia.com.br/">
+<meta property="og:image" content="https://gymguia.com.br/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="pt_BR">

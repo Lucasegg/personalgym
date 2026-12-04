@@ -57,11 +57,11 @@ Play Console → Criar app:
 
 **Imagens:** ícone `icone-512.png`, recurso gráfico `banner-1024x500.png`, capturas do telefone `tela-1` a `tela-5`.
 
-**Categoria:** Saúde e fitness · **E-mail de contato:** o seu · **Site:** https://personalgym-app.vercel.app
+**Categoria:** Saúde e fitness · **E-mail de contato:** o seu · **Site:** https://gymguia.com.br
 
 ## 5. Conteúdo do app (Política → Conteúdo do app)
 
-- **Política de privacidade:** https://personalgym-app.vercel.app/#privacidade
+- **Política de privacidade:** https://gymguia.com.br/#privacidade
 - **Acesso ao app:** "Todas ou algumas funcionalidades são restritas" → informe e-mail e senha de uma conta de teste **com cortesia** (crie a conta e dê cortesia no painel admin).
 - **Anúncios:** não contém anúncios.
 - **Classificação de conteúdo:** questionário → categoria "Utilitário/Produtividade/Outros"; responda "não" para violência, sexo etc.
@@ -71,7 +71,7 @@ Play Console → Criar app:
   - Coleta: Nome e e-mail (conta); Saúde e fitness (treinos, medidas corporais); IDs do app/usuário.
   - Uso: funcionalidade do app e gerenciamento de conta. Não compartilha com terceiros para publicidade.
   - Criptografado em trânsito: sim. O usuário pode pedir exclusão: sim.
-- **Exclusão de conta:** URL https://personalgym-app.vercel.app/#lgpd (lá explica como excluir pelo app: Progresso → Conta → Excluir conta).
+- **Exclusão de conta:** URL https://gymguia.com.br/#lgpd (lá explica como excluir pelo app: Progresso → Conta → Excluir conta).
 - **Apps financeiros / governo / notícias:** não se aplica.
 
 ## 6. Pagamento e regras do Google Play

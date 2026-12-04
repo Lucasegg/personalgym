@@ -70,7 +70,7 @@ App web para orientar treinos de academia, instalável no celular e funcionando 
 
 ## Site
 
-- Endereço: https://personalgym-app.vercel.app (os endereços antigos redirecionam).
+- Endereço: https://gymguia.com.br (os endereços antigos redirecionam).
 - Fontes Inter e Barlow Condensed hospedadas em `fonts/` (licença SIL OFL), sem chamadas ao Google.
 - Cabeçalhos de segurança em `vercel.json` (CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy); os testes aplicam os mesmos cabeçalhos.
 - Prévia para redes sociais: `og.png`.

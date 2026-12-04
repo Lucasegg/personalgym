@@ -3,7 +3,7 @@
 import webpush from 'web-push';
 import { sql } from './auth.js';
 
-const SITE = process.env.SITE_URL || 'https://personalgym-app.vercel.app';
+const SITE = process.env.SITE_URL || 'https://gymguia.com.br';
 let keys = null;
 
 /** Chaves VAPID das notificações: das variáveis da Vercel, se existirem; senão geradas uma vez

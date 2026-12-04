@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 // Endereço do site e identificação do app (o applicationId não pode mudar depois de publicado).
-def host = 'personalgym-app.vercel.app'
+def host = 'gymguia.com.br'
 def launchUrl = "https://${host}/?app=android#hoje"
 
 android {
