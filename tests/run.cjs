@@ -209,6 +209,7 @@ async function page(b, opts = {}) {
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
     console.log('Ranking do mês e insígnias');
+    ok(fs.readdirSync(path.join(ROOT, 'api')).filter(f => f.endsWith('.js')).length <= 12, 'no máximo 12 funções em api/ (limite do plano da Vercel)');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const d0 = new Date(), iso = k => { const x = new Date(d0 - k * 864e5); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
       const q = await page(b); await user(q, { email: 'atleta@teste.com', id: 'id-atl', name: 'Atleta Teste' });

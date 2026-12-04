@@ -8,6 +8,11 @@ async function getHandler(req) {
   const uid = await userId(req);
   if (!uid) return json({ error: 'unauthorized' }, 401);
   const access = await accessOf(uid, ipHash(req));
+  if (new URL(req.url).searchParams.get('rank') === '1') {
+    if (!access.has) return json({ error: 'payment_required' }, 402);
+    const { rankResponse } = await import('./_lib/rank.js');
+    return rankResponse(req, uid);
+  }
   // Sem acesso (cobrança ligada e não pagou): não entrega dados; o app mostra a tela de pagamento.
   if (!access.has) return json({ isAdmin: false, role: 'user', access, state: null, stateUpdatedAt: 0, logs: [], deleted: [] });
   const [st] = await sql`SELECT body, updated_at FROM ft_state WHERE user_id = ${uid}`;

@@ -1,7 +1,7 @@
 // Ranking mensal: quem mais treinou no mês (dias com treino registrado).
 // Admin e colaboradores ficam de fora; quem desligou "Participar do ranking" também. Só leitura: não altera dados.
-import { userId, sql, json, roleOf, safe } from './_lib/auth.js';
-import { accessOf, ipHash } from './_lib/access.js';
+// Servido por GET /api/sync?rank=1 (o plano da Vercel limita o número de funções).
+import { sql, json, roleOf } from './auth.js';
 
 const TOP = 20;
 
@@ -42,10 +42,8 @@ export async function ranking(mes, uptoDay) {
   });
 }
 
-async function getHandler(req) {
-  const uid = await userId(req);
-  if (!uid) return json({ error: 'unauthorized' }, 401);
-  if (!(await accessOf(uid, ipHash(req))).has) return json({ error: 'payment_required' }, 402);
+/** Resposta do ranking para o usuário logado (com acesso já conferido por quem chama). */
+export async function rankResponse(req, uid) {
   const prev = new URL(req.url).searchParams.get('m') === 'prev';
   const mes = monthBR(prev ? -1 : 0);
   const [list, role, st] = await Promise.all([
@@ -62,5 +60,3 @@ async function getHandler(req) {
     eu: me ? strip(me) : null,
   });
 }
-
-export const GET = safe(getHandler);

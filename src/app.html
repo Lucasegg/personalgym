@@ -1818,7 +1818,7 @@ function badgesHTML(){let st=null;try{st=badgeStats()}catch(e){}const mine=S.bad
 const RANK={d:null,busy:false,err:'',m:'cur',t:0};
 const RKMES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 /** Busca a classificação no servidor (mês atual ou anterior). */
-function loadRank(){if(RANK.busy)return;RANK.busy=true;RANK.err='';api('GET',null,'/api/rank'+(RANK.m==='prev'?'?m=prev':'')).then(d=>{RANK.d=d;RANK.t=Date.now()}).catch(e=>{RANK.err=e.message==='net'?'Sem conexão agora. Tente de novo quando a internet voltar.':e.message==='pay'?'O ranking fica disponível com a mensalidade em dia.':'Não foi possível carregar o ranking agora.'}).finally(()=>{RANK.busy=false;if(route==='ranking')render()})}
+function loadRank(){if(RANK.busy)return;RANK.busy=true;RANK.err='';api('GET',null,'/api/sync?rank=1'+(RANK.m==='prev'?'&m=prev':'')).then(d=>{RANK.d=d;RANK.t=Date.now()}).catch(e=>{RANK.err=e.message==='net'?'Sem conexão agora. Tente de novo quando a internet voltar.':e.message==='pay'?'O ranking fica disponível com a mensalidade em dia.':'Não foi possível carregar o ranking agora.'}).finally(()=>{RANK.busy=false;if(route==='ranking')render()})}
 /** Tela do ranking: pódio, top 20, sua posição e as regras. */
 function vRanking(){const h='<h2 style="font-size:clamp(30px,4.5vw,42px)">🏆 Ranking do mês</h2>';
  if(!STANDALONE||!acct.user)return h+'<div class="panel"><p class="muted">Entre na sua conta para ver o ranking.</p></div>';
