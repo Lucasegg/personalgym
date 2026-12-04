@@ -40,7 +40,7 @@ async function postHandler(req) {
     return json({ ok: true });
   }
   if (b.action === 'test') {
-    const n = await sendPush(uid, { title: 'Notificações ligadas ✅', body: 'É assim que o PersonalGym vai te lembrar dos treinos.', url: '/#hoje', tag: 'teste' });
+    const n = await sendPush(uid, { title: 'Notificações ligadas ✅', body: 'É assim que o GymGuia vai te lembrar dos treinos.', url: '/#hoje', tag: 'teste' });
     return json({ ok: n > 0, sent: n });
   }
   return json({ error: 'bad_action' }, 400);

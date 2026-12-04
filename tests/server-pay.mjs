@@ -20,7 +20,7 @@ const srv = http.createServer((req, res) => {
 }).listen(8791);
 Object.assign(process.env, {
   DATABASE_URL: DB, NEON_AUTH_JWKS_URL: 'http://localhost:8791/jwks.json', NEON_AUTH_BASE_URL: 'http://localhost:8791/auth',
-  MERCADOPAGO_ACCESS_TOKEN: 'TEST-token', RESEND_API_KEY: 're_teste', EMAIL_FROM: 'PersonalGym <avisos@teste.dev>', CRON_SECRET: 'segredo-cron',
+  MERCADOPAGO_ACCESS_TOKEN: 'TEST-token', RESEND_API_KEY: 're_teste', EMAIL_FROM: 'GymGuia <avisos@teste.dev>', CRON_SECRET: 'segredo-cron',
 });
 delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.MERCADOPAGO_WEBHOOK_SECRET;
 

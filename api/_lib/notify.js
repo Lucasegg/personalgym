@@ -54,11 +54,11 @@ export async function sendEmail(to, { subject, title, body, url, button }) {
   if (!emailReady() || !to) return false;
   const link = url ? SITE + url : SITE;
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#14171c">
-<p style="font-size:20px;font-weight:700;margin:0 0 4px">Personal<span style="color:#d9312b">Gym</span></p>
+<p style="font-size:20px;font-weight:700;margin:0 0 4px">Gym<span style="color:#d9312b">Guia</span></p>
 <h1 style="font-size:22px;margin:18px 0 8px">${escHtml(title)}</h1>
 <p style="font-size:16px;line-height:1.5;margin:0 0 20px">${escHtml(body)}</p>
-<p style="margin:0 0 28px"><a href="${link}" style="background:#d9312b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700;display:inline-block">${escHtml(button || 'Abrir o PersonalGym')}</a></p>
-<p style="font-size:12px;color:#6b7280;margin:0">Você recebe este aviso porque tem uma conta no PersonalGym (no máximo um por vencimento). Para não receber mais, fale com a equipe em ${SITE}/#contato ou exclua a conta em Progresso → Conta.</p></div>`;
+<p style="margin:0 0 28px"><a href="${link}" style="background:#d9312b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:700;display:inline-block">${escHtml(button || 'Abrir o GymGuia')}</a></p>
+<p style="font-size:12px;color:#6b7280;margin:0">Você recebe este aviso porque tem uma conta no GymGuia (no máximo um por vencimento). Para não receber mais, fale com a equipe em ${SITE}/#contato ou exclua a conta em Progresso → Conta.</p></div>`;
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'content-type': 'application/json' },

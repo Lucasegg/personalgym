@@ -1,4 +1,4 @@
-// App Android do PersonalGym: Trusted Web Activity que abre o site em tela cheia.
+// App Android do GymGuia: Trusted Web Activity que abre o site em tela cheia.
 pluginManagement {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
@@ -6,5 +6,5 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories { google(); mavenCentral() }
 }
-rootProject.name = 'PersonalGym'
+rootProject.name = 'GymGuia'
 include ':app'

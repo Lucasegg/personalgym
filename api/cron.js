@@ -59,7 +59,7 @@ async function ativacao() {
       AND NOT EXISTS (SELECT 1 FROM ft_orders o WHERE o.user_id = u.id::text AND o.status = 'pago')`;
   let n = 0;
   for (const r of rows) {
-    try { if (await notify(r.user_id, 'ativar', 'cadastro', { title: 'Sua ficha já está montada', body: 'Você criou sua conta no PersonalGym, mas ainda não ativou o acesso. Ative para receber sua ficha de treino e as cargas sugeridas.', url: '/#hoje', button: 'Ativar acesso' }, { email: true })) n++; }
+    try { if (await notify(r.user_id, 'ativar', 'cadastro', { title: 'Sua ficha já está montada', body: 'Você criou sua conta no GymGuia, mas ainda não ativou o acesso. Ative para receber sua ficha de treino e as cargas sugeridas.', url: '/#hoje', button: 'Ativar acesso' }, { email: true })) n++; }
     catch (e) { console.error('cron_ativacao', e?.message); }
   }
   return n;

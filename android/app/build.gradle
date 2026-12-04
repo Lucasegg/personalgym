@@ -5,20 +5,20 @@ def host = 'personalgym-app.vercel.app'
 def launchUrl = "https://${host}/?app=android#hoje"
 
 android {
-    namespace 'io.github.lucasegg.personalgym'
+    namespace 'br.com.gymguia.app'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'io.github.lucasegg.personalgym'
+        applicationId 'br.com.gymguia.app'
         minSdk 23
         targetSdk 36
         // O GitHub Actions passa o número da execução, que sempre cresce (exigência do Play).
         versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
         versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '0')
         manifestPlaceholders = [hostName: host]
-        resValue 'string', 'appName', 'PersonalGym'
+        resValue 'string', 'appName', 'GymGuia'
         resValue 'string', 'launchUrl', launchUrl
-        resValue 'string', 'providerAuthority', 'io.github.lucasegg.personalgym.fileprovider'
+        resValue 'string', 'providerAuthority', 'br.com.gymguia.app.fileprovider'
         resValue 'string', 'assetStatements', "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]"
     }
 

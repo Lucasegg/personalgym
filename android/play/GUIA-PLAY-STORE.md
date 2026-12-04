@@ -1,8 +1,8 @@
-# PersonalGym no Google Play: passo a passo
+# GymGuia no Google Play: passo a passo
 
 O app Android é uma Trusted Web Activity: abre o site em tela cheia, sem barra do navegador. Atualizações do site chegam ao app na hora, sem enviar versão nova para a loja.
 
-- **Pacote:** `io.github.lucasegg.personalgym` (não pode mudar depois de publicado)
+- **Pacote:** `br.com.gymguia.app` (não pode mudar depois de publicado)
 - **Pacote para enviar (AAB):** GitHub → Actions → "Android (Google Play)" → última execução → Artifacts
 - **Imagens da loja:** esta pasta (`icone-512.png`, `banner-1024x500.png`, `tela-*.png`)
 
@@ -27,18 +27,18 @@ Guarde também o arquivo `personalgym-upload.jks` e a senha num lugar seguro (Go
 ## 3. Criar o app
 
 Play Console → Criar app:
-- Nome: **PersonalGym: Ficha de Treino** · Idioma: Português (Brasil) · App · Gratuito
+- Nome: **GymGuia: Ficha de Treino** · Idioma: Português (Brasil) · App · Gratuito
 - Aceitar as declarações.
 
 ## 4. Ficha da loja (Crescimento → Página na loja principal)
 
-**Nome (até 30):** PersonalGym: Ficha de Treino
+**Nome (até 30):** GymGuia: Ficha de Treino
 
 **Descrição curta (até 80):** Ficha de treino para academia, ajustada ao seu objetivo e à sua evolução.
 
 **Descrição completa:**
 
-> O PersonalGym é seu personal de bolso para a academia. Ele monta a ficha de treino para o seu objetivo (ganhar massa, definir, ganhar força, ganhar resistência ou sair do sedentarismo) e para os dias que você tem na semana.
+> O GymGuia é seu personal de bolso para a academia. Ele monta a ficha de treino para o seu objetivo (ganhar massa, definir, ganhar força, ganhar resistência ou sair do sedentarismo) e para os dias que você tem na semana.
 >
 > • Ficha completa: exercícios, séries, repetições, descanso e esforço (RIR), com ilustração animada e vídeo de execução.
 > • Qualquer academia: cada exercício tem variações de aparelho, e as cargas de máquinas ficam guardadas por academia. Ideal para quem treina com TotalPass ou Gympass.

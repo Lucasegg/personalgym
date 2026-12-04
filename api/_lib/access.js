@@ -100,7 +100,7 @@ const mpDate = d => new Date(d).toISOString().replace('Z', '+00:00');
 /** Cria (ou reaproveita) o pedido aberto do usuário e devolve o link do checkout. */
 export async function createCheckout(uid, email, origin) {
   const pf = await priceFor(uid), price = pf.price;
-  const title = pf.promoLeft ? `PersonalGym · mensalidade promocional (${pf.paid + 1}/${pf.promo.months})` : 'PersonalGym · mensalidade (30 dias)';
+  const title = pf.promoLeft ? `GymGuia · mensalidade promocional (${pf.paid + 1}/${pf.promo.months})` : 'GymGuia · mensalidade (30 dias)';
   let [o] = await sql`SELECT id FROM ft_orders WHERE user_id = ${uid} AND status = 'aberto' AND price_cents = ${price} AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 1`;
   if (!o) [o] = await sql`INSERT INTO ft_orders (user_id, price_cents, days) VALUES (${uid}, ${price}, ${DAYS}) RETURNING id`;
   const back = `${origin}/?pedido=${o.id}`;
@@ -115,7 +115,7 @@ export async function createCheckout(uid, email, origin) {
       back_urls: { success: back, pending: back, failure: back },
       auto_return: 'approved',
       notification_url: `${origin}/api/mpwebhook`,
-      statement_descriptor: 'PERSONALGYM',
+      statement_descriptor: 'GYMGUIA',
       expires: true, expiration_date_to: mpDate(exp),
       payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }], installments: 1, default_installments: 1 },
     }),
@@ -217,7 +217,7 @@ async function rewardReferral(uid, orderId) {
   await addDays(r.referrer, REF_DAYS);
   const { notify } = await import('./notify.js');
   await notify(r.referrer, 'indicacao', String(orderId), {
-    title: 'Você ganhou 30 dias no PersonalGym!',
+    title: 'Você ganhou 30 dias no GymGuia!',
     body: 'Um amigo que você indicou ativou a conta. Somamos 30 dias ao seu acesso.',
     url: '/#progresso', button: 'Ver minha conta',
   }, { email: true });
@@ -245,7 +245,7 @@ export async function createSubscription(uid, payerEmail, origin) {
     method: 'POST',
     headers: { 'x-idempotency-key': 'sub-' + s.id },
     body: JSON.stringify({
-      reason: pf.promoLeft ? `PersonalGym · mensalidade (${pf.promoLeft} ${pf.promoLeft === 1 ? 'mês' : 'meses'} a ${(pf.price / 100).toFixed(2).replace('.', ',')}, depois ${(pf.base / 100).toFixed(2).replace('.', ',')})` : 'PersonalGym · mensalidade',
+      reason: pf.promoLeft ? `GymGuia · mensalidade (${pf.promoLeft} ${pf.promoLeft === 1 ? 'mês' : 'meses'} a ${(pf.price / 100).toFixed(2).replace('.', ',')}, depois ${(pf.base / 100).toFixed(2).replace('.', ',')})` : 'GymGuia · mensalidade',
       external_reference: 'sub-' + s.id,
       payer_email: payerEmail,
       back_url: `${origin}/?assinatura=${s.id}`,
