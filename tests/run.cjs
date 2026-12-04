@@ -282,6 +282,23 @@ async function page(b, opts = {}) {
       const va = await axeScan(ad); ok(!va.length, 'painel de redes e cores sem problemas de acessibilidade ' + va.join('; '));
       ok(!p.errs.length && !ad.errs.length, 'sem erros de JavaScript ' + p.errs.concat(ad.errs).join(' | ')); }
 
+    console.log('Cores da academia no app todo (fundo e topo)');
+    { const p = await page(b); await user(p, { email: 'full@teste.com', id: 'id-full', name: 'Full' });
+      await p.addInitScript(() => { const s = JSON.parse(localStorage.getItem('ft-state')); if (!s.gyms) { s.gyms = ['Smart Fit', 'Bluefit', 'Gaviões', 'SkyFit', 'Selfit', 'Panobianco']; s.gym = 'Smart Fit'; s.perfil.tour = true; localStorage.setItem('ft-state', JSON.stringify(s)); } });
+      await p.goto(M + '#hoje'); await p.waitForSelector('#gym', { timeout: 8000 }); await p.waitForTimeout(300);
+      const hd = await p.evaluate(() => [getComputedStyle(document.querySelector('header.top')).backgroundColor, document.body.classList.contains('gthemed')]);
+      ok(hd[1] && hd[0] === 'rgb(17, 17, 17)', 'Smart Fit: topo preto (cor secundária) e fundo tingido');
+      for (const th of ['light', 'dark']) {
+        if (th === 'dark') { await p.evaluate(() => localStorage.setItem('ft-theme', 'dark')); await p.reload(); await p.waitForSelector('#gym'); }
+        for (const g of ['Smart Fit', 'Bluefit', 'Gaviões', 'SkyFit', 'Selfit', 'Panobianco']) {
+          await p.selectOption('#gym', g); await p.waitForTimeout(150);
+          const v = await axeScan(p); ok(!v.length, `${g} (${th === 'dark' ? 'escuro' : 'claro'}): tudo legível ` + v.join('; '));
+        }
+      }
+      await p.click('input[data-a=gymfull]'); await p.waitForTimeout(150);
+      ok(!(await p.evaluate(() => document.body.classList.contains('gthemed'))), 'dá para desligar as cores no app todo');
+      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });
       ok(!(await p.$('#preco')) && !(await p.textContent('#landing')).includes('R$'), 'tela inicial no app não mostra preço');

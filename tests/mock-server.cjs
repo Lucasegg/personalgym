@@ -4,7 +4,7 @@ const ROOT=path.join(__dirname,'..');
 // aplica os mesmos cabeçalhos de segurança do site real (vercel.json)
 const SEC=(JSON.parse(fs.readFileSync(path.join(ROOT,'vercel.json'),'utf8')).headers.find(h=>h.source==='/(.*)')||{headers:[]}).headers.reduce((o,h)=>(o[h.key]=h.value,o),{});
 // um banco por usuário (como no servidor real); o painel admin usa o banco global
-const GY=[{n:'Smart Fit',c:'#ffb612'},{n:'Selfit',c:'#ff6600'},{n:'Panobianco',c:null}];
+const GY=[{n:'Smart Fit',c:'#ffb612',c2:'#111111'},{n:'Bluefit',c:'#0057b8'},{n:'Gaviões',c:'#d7192d',c2:'#ffffff'},{n:'SkyFit',c:'#0b4ea2',c2:'#d7192d'},{n:'Selfit',c:'#ff6600',c2:'#ffffff'},{n:'Panobianco',c:null,c2:null}];
 const dbs={},adm={signup:true},paid=new Set(),mock={refClaims:[],push:[],prefs:[],subs:[],cancels:0};
 const emailOf=req=>{try{return Buffer.from((req.headers.authorization||'').split('.')[1]||'','base64').toString()}catch(e){return ''}};
 // contas cujo e-mail começa com 'pagante' precisam pagar; o retorno do checkout (check com pedido) libera

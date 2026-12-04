@@ -12,12 +12,13 @@ export const DEFAULT_PROMO = { price: 999, months: 3 }; // promoção: as 3 prim
 export const DEFAULT_TRIAL = 7;   // teste grátis: dias para conta nova (0 = sem teste)
 export const GRACE_DAYS = 3;
 // Redes de academia oferecidas na lista do app, com a cor da marca (null = cor automática pelo nome até o admin definir).
-export const DEFAULT_GYMS = [['Smart Fit', '#ffb612'], ['Bio Ritmo', '#d7192d'], ['Bluefit', '#0057b8'], ['SkyFit', null], ['Selfit', null], ['Panobianco', null],
-  ['Bodytech', null], ['Fórmula Academia', null], ['Just Fit', null], ['Pratique Fitness', null], ['Cia Athletica', null], ['Ironberg', null], ["Gold's Gym", null]].map(([n, c]) => ({ n, c }));
+export const DEFAULT_GYMS = [['Smart Fit', '#ffb612', '#111111'], ['Bluefit', '#0057b8'], ['Gaviões', '#d7192d', '#ffffff'], ['SkyFit', '#0b4ea2', '#d7192d'],
+  ['Selfit', '#f26a21', '#ffffff'], ['Panobianco', '#f47920', '#111111'], ['Bio Ritmo', '#d7192d'], ['Bodytech', null], ['Fórmula Academia', null], ['Just Fit', null],
+  ['Pratique Fitness', null], ['Cia Athletica', null], ['Ironberg', null], ["Gold's Gym", null]].map(([n, c, c2]) => ({ n, c, c2: c2 || null }));
 /** Lista de redes e cores (editável no painel admin). */
 export async function gymList() {
   const g = await getSetting('gyms', null);
-  return Array.isArray(g) ? g.filter(x => x && typeof x.n === 'string').map(x => ({ n: x.n.slice(0, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || '') ? x.c.toLowerCase() : null })) : DEFAULT_GYMS;
+  return Array.isArray(g) ? g.filter(x => x && typeof x.n === 'string').map(x => ({ n: x.n.slice(0, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || '') ? x.c.toLowerCase() : null, c2: /^#[0-9a-f]{6}$/i.test(x.c2 || '') ? x.c2.toLowerCase() : null })) : DEFAULT_GYMS;
 }       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
 export const REF_DAYS = 30;        // indicação: dias ganhos por amigo que pagou a 1ª mensalidade
 export const REF_MAX_YEAR = 12;    // limite de recompensas por indicação em 12 meses

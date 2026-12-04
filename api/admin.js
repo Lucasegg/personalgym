@@ -100,9 +100,9 @@ async function postHandler(req) {
     if (!Array.isArray(b.gyms) || b.gyms.length > 60) return json({ error: 'bad_request' }, 400);
     const seen = new Set(), list = [];
     for (const g of b.gyms) {
-      const n = String(g && g.n || '').trim().slice(0, 40), c = String(g && g.c || '');
+      const n = String(g && g.n || '').trim().slice(0, 40), c = String(g && g.c || ''), c2 = String(g && g.c2 || '');
       if (!n || seen.has(n.toLowerCase())) continue;
-      seen.add(n.toLowerCase()); list.push({ n, c: /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null });
+      seen.add(n.toLowerCase()); list.push({ n, c: /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null, c2: /^#[0-9a-f]{6}$/i.test(c2) ? c2.toLowerCase() : null });
     }
     await sql`INSERT INTO ft_settings (key, value) VALUES ('gyms', ${JSON.stringify(list)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true, gyms: list });
