@@ -275,9 +275,13 @@ async function page(b, opts = {}) {
       await p.selectOption('#gym', '__new'); await p.fill('#gymname', 'Selfit'); await p.click('[data-a=addgym]'); await p.waitForTimeout(250);
       ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())) === '#ff6600', 'academia escolhida da lista de redes recebe a cor definida no painel');
       ok((await p.$$eval('#gymlist option', o => o.length)) >= 0, 'lista de redes aparece como sugestão');
-      const ad = await page(b); await user(ad); await ad.goto(M + '#admin'); await ad.waitForSelector('.gymrow', { timeout: 8000 });
+      const ad = await page(b); await user(ad); await ad.goto(M + '#admin'); await ad.waitForSelector('#fold-gyms', { timeout: 8000 });
+      ok(!(await ad.isVisible('.gymrow')) && !(await ad.isVisible('#admprice')), 'redes e cobrança começam dobradas (menos rolagem)');
+      await ad.click('#fold-gyms summary'); await ad.waitForSelector('.gymrow', { state: 'visible' });
       await ad.fill('.gymrow:nth-of-type(3) input[data-gk=n]', 'Panobianco'); await ad.$eval('input[type=color][data-gi="2"]', e => { e.value = '#e4002b'; e.dispatchEvent(new Event('input', { bubbles: true })); });
       await ad.click('[data-a=admgyms]'); await ad.waitForTimeout(400);
+      ok(await ad.isVisible('.gymrow'), 'painel continua aberto depois de salvar');
+      await ad.click('#fold-pay summary'); ok(await ad.isVisible('#admprice') && (await ad.textContent('#fold-pay summary')).includes('15,00'), 'cobrança abre ao tocar e mostra o resumo no título');
       const sv = (await fetch(M + 'api/_mock').then(r => r.json())).gymsSaved || [];
       ok(sv.some(g => g.n === 'Panobianco' && g.c === '#e4002b'), 'admin define a cor de uma rede no painel');
       const va = await axeScan(ad); ok(!va.length, 'painel de redes e cores sem problemas de acessibilidade ' + va.join('; '));
