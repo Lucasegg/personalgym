@@ -233,11 +233,12 @@ li.editing{border:1px solid var(--line);border-radius:14px;padding:12px!importan
 .btn{font:600 15px Inter,sans-serif;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:44px;cursor:pointer}
 .btn:hover{border-color:var(--ink)}
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-.btn.pri.dark{color:#121212}
+.btn.pri.dark,.dk .btn.pri{color:#121212}
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
 .btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.chip{min-width:44px;padding:6px 8px}
-.gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.obj{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}.gc .gca{display:grid;place-items:center;width:100%;height:100%;font:700 13px Inter,sans-serif;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.6)}
+.gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.obj{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}.gpick input{width:40px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
+.gc .gca{display:grid;place-items:center;width:100%;height:100%;font:700 13px Inter,sans-serif;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.6)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:8px}.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}.stat b{font:700 26px/1.1 'Barlow Condensed',sans-serif}.stat span{font-size:13px;font-weight:600}.stat small{font-size:12px;color:var(--mute)}
 .mtab{width:100%;border-collapse:collapse;margin-top:10px}.mtab th,.mtab td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}.mtab td:not(:first-child),.mtab th:not(:first-child){text-align:right}
 .subbox{border:1.5px solid var(--red);border-radius:14px;padding:14px;background:color-mix(in srgb,var(--red) 5%,var(--card))}
@@ -475,7 +476,7 @@ function gymTheme(c,dark){const bgs=dark?['#1a1d23','#101216']:['#ffffff','#f1f3
 const GMARCA=[[/smart ?fit/,'#ffb612'],[/bio ?ritmo/,'#d7192d'],[/blue ?fit/,'#0057b8']];
 const gnorm=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 /** Cor automática da academia: da marca, se for uma rede conhecida; senão, uma cor da paleta escolhida pelo nome. */
-function gymAuto(n){const k=gnorm(n);const m=GMARCA.find(([r])=>r.test(k));if(m)return m[1];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return GCOR[h%GCOR.length][0]}
+function gymAuto(n){const k=gnorm(n).replace(/[^a-z0-9]/g,'');const r=(typeof PUB!=='undefined'&&PUB.gyms||[]).find(g=>{const x=gnorm(g.n).replace(/[^a-z0-9]/g,'');return g.c&&x.length>=4&&(k===x||k.includes(x))});if(r)return r.c;const m=GMARCA.find(([re])=>re.test(gnorm(n)));if(m)return m[1];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return GCOR[h%GCOR.length][0]}
 /** Cor em uso na academia de hoje: escolhida pelo usuário, 'obj' (cor do objetivo) ou automática. */
 const gymCol=()=>{if(!S.gym)return null;const v=S.gymCol&&S.gymCol[S.gym];return v==='obj'?null:v||gymAuto(S.gym)};
 /** Cores em uso: da academia de hoje, se escolhida; senão, do objetivo. */
@@ -876,7 +877,7 @@ function vHoje(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj];
  <div class="h-top"><div class="panel">${checkinHTML(sp)}</div><div class="panel fp">${fichaHTML(false)}</div><div class="panel">
   <h2>Antes de começar</h2>
   <label class="f">Academia de hoje<select id="gym">${S.gyms.map(x=>`<option ${x===S.gym?'selected':''}>${esc(x)}</option>`).join('')}<option value="__new">+ adicionar academia…</option></select></label>${gymColHTML()}
-  <div id="newgym" hidden class="row" style="margin-top:8px"><input id="gymname" placeholder="Nome da academia" style="flex:1"><button class="btn sm" data-a="addgym">Adicionar</button></div>
+  <div id="newgym" hidden class="row" style="margin-top:8px"><input id="gymname" placeholder="Nome da academia (escolha ou digite)" list="gymlist" autocomplete="off" aria-label="Nome da academia" style="flex:1"><datalist id="gymlist">${PUB.gyms.filter(g=>!S.gyms.includes(g.n)).map(g=>`<option value="${esc(g.n)}">`).join('')}</datalist><button class="btn sm" data-a="addgym">Adicionar</button></div>
   <p class="small muted" style="margin:6px 0 14px">Cargas de máquinas e polias são lembradas por academia, porque o mesmo "40 kg" muda de uma rede para outra.</p>
   <div class="form" style="margin-top:0;grid-template-columns:repeat(3,minmax(0,1fr))">
    ${[['sono','Sono'],['energia','Energia'],['dor','Dor muscular']].map(([k,t])=>`<label class="f">${t}<select data-r="${k}">${[1,2,3,4,5].map(n=>`<option ${rd[k]===n?'selected':''}>${n}</option>`).join('')}</select></label>`).join('')}
@@ -1394,8 +1395,13 @@ function statsHTML(t){if(!t)return '';const tile=(v,l,x)=>`<div class="stat"><b>
  <p class="small muted" style="margin:10px 0 0">Total recebido desde o início: <b>${brl(t.total)}</b> · cortesias: ${t.cortesia} · contas antigas: ${t.antigo}</p>
  ${(t.meses||[]).length?`<table class="small mtab"><caption class="sr-only">Recebido por mês</caption><thead><tr><th scope="col">Mês</th><th scope="col">Pagamentos</th><th scope="col">Recebido</th></tr></thead><tbody>${t.meses.map(m=>`<tr><td>${esc(m.mes)}</td><td>${m.n}</td><td>${brl(m.cents)}</td></tr>`).join('')}</tbody></table>`:''}
  <h3 style="margin-top:16px">Vencem nos próximos 7 dias ${t.vencem.length?`<span class="tag">${t.vencem.length}</span>`:''}</h3>${t.vencem.length?`<ul class="small" style="padding-left:18px;margin:6px 0 0">${t.vencem.map(v=>`<li>${esc(v.email)} · ${fdate(v.expires_at)}${v.kind==='teste'?' · teste grátis':''}</li>`).join('')}</ul>`:'<p class="small muted" style="margin:6px 0 0">Ninguém vence nos próximos 7 dias (sem contar o cartão automático).</p>'}</div>`}
+/** Painel: redes de academia oferecidas no app e a cor de cada uma (vale para todos automaticamente). */
+function gymsPanel(d){const g=ADM.gyms||(ADM.gyms=(d.gyms||[]).map(x=>({...x})));
+ return `<div class="panel" style="margin-top:16px"><h3>Redes de academia e cores</h3><p class="small muted" style="margin:4px 0 10px">Aparecem como sugestão ao adicionar academia. Quem escolher a rede recebe a cor dela automaticamente. Sem cor definida, a academia ganha uma cor própria pelo nome.</p>
+ ${g.map((x,i)=>`<div class="row gymrow" style="margin-top:6px;align-items:center"><input aria-label="Nome da rede ${i+1}" data-gi="${i}" data-gk="n" value="${esc(x.n)}" style="flex:1;min-width:0"><label class="gpick"><span class="sr-only">Cor de ${esc(x.n)}</span><input type="color" data-gi="${i}" data-gk="c" value="${x.c||gymAuto(x.n+'#')}"></label><span class="small muted" style="width:62px">${x.c?esc(x.c):'automática'}</span><button class="btn sm" data-a="admgymdel" data-i="${i}" aria-label="Remover ${esc(x.n)}">✕</button></div>`).join('')}
+ <div class="row" style="margin-top:10px"><button class="btn sm" data-a="admgymadd">+ Adicionar rede</button><button class="btn sm pri" data-a="admgyms" ${ADM.busy?'disabled':''}>Salvar redes e cores</button></div></div>`}
 function payPanel(d){if(!d)return '';d={...d,price:+d.price||1500};const sold=(d.orders||[]).filter(o=>o.status==='pago'),tot=sold.reduce((a,o)=>a+o.price_cents,0);
- return `${statsHTML(d.stats)}<div class="panel" style="margin-top:16px"><h3>Cobrança de acesso</h3>
+ return `${statsHTML(d.stats)}${gymsPanel(d)}<div class="panel" style="margin-top:16px"><h3>Cobrança de acesso</h3>
  <p class="small" style="margin:6px 0 10px">${d.paywall?`<b>Ligada:</b> mensalidade de ${brl(d.price)}${d.promo&&d.promo.months?` (promoção: ${brl(d.promo.price)} nas ${d.promo.months} primeiras)`:''}. Cada pagamento libera 30 dias; sem pagamento a conta fica bloqueada até renovar (os dados ficam guardados). Cortesias e contas que já existiam quando você ligou a cobrança não vencem.`:'<b>Desligada:</b> qualquer conta usa o app sem pagar.'}</p>
  ${d.mp?'<p class="small muted" style="margin:0 0 10px">Mercado Pago configurado.</p>':'<p class="small" style="margin:0 0 10px"><b>Falta configurar o Mercado Pago:</b> adicione MERCADOPAGO_ACCESS_TOKEN nas variáveis da Vercel (projeto personalgym). Sem isso, quem não tem acesso vê "pagamentos em configuração".</p>'}
  <button class="btn sm ${d.paywall?'':'pri'}" data-a="admpay" data-on="${d.paywall?'0':'1'}" ${ADM.busy?'disabled':''}>${ADM.pend==='pay'?'Confirmar':d.paywall?'Desligar cobrança':'Ligar cobrança'}</button>
@@ -1409,12 +1415,12 @@ async function loadAdmin(){if(!NA||!acct.user)return;ADM.busy=true;render();try{
 async function adminAct(body){ADM.busy=true;render();try{await api('POST',body,'/api/admin');ADM.pend=null;await loadAdmin();return}catch(e){ADM.msg='Não foi possível salvar'+(e.detail?' ['+e.detail+']':'')+'.'}ADM.busy=false;render()}
 // ---------- Acesso pago (Mercado Pago) ----------
 const PAY={busy:false,msg:'',order:null,checked:false};
-const PUB={paywall:true,price:999,base:1500,promo:{price:999,months:3},period:30,trial:7};
+const PUB={paywall:true,price:999,base:1500,promo:{price:999,months:3},period:30,trial:7,gyms:[['Smart Fit','#ffb612'],['Bio Ritmo','#d7192d'],['Bluefit','#0057b8'],['SkyFit'],['Selfit'],['Panobianco'],['Bodytech'],['Fórmula Academia'],['Just Fit'],['Pratique Fitness'],['Cia Athletica'],['Ironberg'],["Gold's Gym"]].map(([n,c])=>({n,c:c||null}))};
 // Aberto pelo app Android (Google Play): sem preço nem botão de pagamento (regra de pagamentos do Play).
 const IS_APP=(()=>{try{if(/[?&]app=android/.test(location.search)||/^android-app:\/\//.test(document.referrer))sessionStorage.setItem('ft-app','android');return sessionStorage.getItem('ft-app')==='android'}catch(e){return false}})();
 const showPrice=()=>PUB.paywall&&!IS_APP;
 const fdate=iso=>new Date(iso).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
-if(STANDALONE){fetch('/api/pay',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.price==='number'){PUB.paywall=!!d.paywall;PUB.price=d.price;PUB.base=d.base||d.price;PUB.promo=d.promo||null;PUB.period=d.period||30;PUB.trial=typeof d.trial==='number'?d.trial:0;requestRender()}}).catch(()=>{})}
+if(STANDALONE){fetch('/api/pay',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&typeof d.price==='number'){PUB.paywall=!!d.paywall;PUB.price=d.price;PUB.base=d.base||d.price;PUB.promo=d.promo||null;PUB.period=d.period||30;PUB.trial=typeof d.trial==='number'?d.trial:0;if(Array.isArray(d.gyms))PUB.gyms=d.gyms;requestRender()}}).catch(()=>{})}
 const hasPromo=()=>!!(PUB.promo&&PUB.promo.months>0&&PUB.promo.price<PUB.base);
 const mesesTxt=n=>n===1?'no primeiro mês':`nos ${n} primeiros meses`;
 const promoLine=()=>hasPromo()?`${brl(PUB.promo.price)}/mês ${mesesTxt(PUB.promo.months)}, depois ${brl(PUB.base)}/mês`:`${brl(PUB.base)} por mês`;
@@ -1536,7 +1542,7 @@ addEventListener('hashchange',go);
 const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
 
 // ---------- Eventos ----------
-document.addEventListener('input',e=>{const t=e.target;
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.gi!=null&&ADM.gyms){const x=ADM.gyms[+t.dataset.gi];if(x){x[t.dataset.gk]=t.value;if(t.dataset.gk==='c'){const sp=t.closest('.gymrow')?.querySelector('.small');if(sp)sp.textContent=t.value}}return}
  if(t.dataset.k&&draft){draft.ex[+t.dataset.i].sets[+t.dataset.j][t.dataset.k]=t.value.replace(',','.');saveDraft()}
  if(t.id==='nota'&&draft){draft.nota=t.value;saveDraft()}
  if(t.dataset.ed&&EDIT){const k=t.dataset.ed;if(k==='kg'||k==='r')EDIT.d.ex[+t.dataset.ei].sets[+t.dataset.ej][k]=t.value;else if(k==='km')EDIT.d.cardio.km=t.value;else EDIT.d[k]=t.value}
@@ -1632,6 +1638,9 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='paycheck'){payCheck()}
  else if(a==='admpay'){if(ADM.pend==='pay')adminAct({action:'paywall',on:b.dataset.on==='1'});else{ADM.pend='pay';render()}}
  else if(a==='admprice'){const v=parseFloat(String($('#admprice').value).replace(',','.'));if(!(v>=1&&v<=1000)){ADM.msg='Preço entre R$ 1 e R$ 1.000.';return render()}adminAct({action:'price',cents:Math.round(v*100)})}
+ else if(a==='admgymadd'){(ADM.gyms=ADM.gyms||[]).push({n:'',c:null});render()}
+ else if(a==='admgymdel'){ADM.gyms.splice(i,1);render()}
+ else if(a==='admgyms'){const l=(ADM.gyms||[]).filter(x=>x.n.trim());adminAct({action:'gyms',gyms:l}).then(()=>{ADM.gyms=null;if(ADM.data&&ADM.data.gyms)PUB.gyms=ADM.data.gyms;render()})}
  else if(a==='admtrial'){adminAct({action:'trial',days:+$('#admtrial').value})}
  else if(a==='admpromo'){const v=parseFloat(String($('#admpromo').value).replace(',','.')),m=+$('#admpromom').value;if(!(v>=1&&v<=1000)){ADM.msg='Preço promocional entre R$ 1 e R$ 1.000.';return render()}adminAct({action:'promo',cents:Math.round(v*100),months:m})}
  else if(a==='admgrant'||a==='admrevoke'){const pk=a+':'+b.dataset.id;if(ADM.pend===pk)adminAct({action:a==='admgrant'?'grant':'revoke',id:b.dataset.id});else{ADM.pend=pk;render()}}

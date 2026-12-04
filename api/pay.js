@@ -1,16 +1,16 @@
 // Pagamento do acesso: situação do usuário, checkout avulso (Pix/cartão, 30 dias),
 // assinatura mensal no cartão (renova sozinha) e conferência da volta do Mercado Pago.
 import { userId, sql, json, safe } from './_lib/auth.js';
-import { accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
+import { gymList, accessOf, createCheckout, checkOrders, mpReady, createSubscription, cancelSubscription, syncUserSubs } from './_lib/access.js';
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
 
 /** GET: situação do usuário logado. Sem login: só preço e promoção para a tela inicial. */
 async function getHandler(req) {
   const uid = await userId(req);
-  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial }); }
+  if (!uid) { const a = await accessOf(null); return json({ paywall: a.paywall, price: a.price, base: a.base, promo: a.promo, period: a.period, trial: a.trial, gyms: await gymList() }); }
   if (mpReady()) { try { await syncUserSubs(uid, 600); } catch (e) { console.error('sync_assinatura', e?.message); } }
-  return json(await accessOf(uid));
+  return json({ ...(await accessOf(uid)), gyms: await gymList() });
 }
 
 /** POST { action: 'checkout' } → { url } | 'subscribe' { email? } → { url } | 'cancelsub' | 'check' { order? }. */

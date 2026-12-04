@@ -271,7 +271,16 @@ async function page(b, opts = {}) {
       const gv = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim());
       ok(sm === '#ffb612' && gv !== sm && /^#[0-9a-f]{6}$/.test(gv), 'cor muda sozinha ao trocar de academia (Smart Fit amarela; outra academia, outra cor)');
       v = await axeScan(p); ok(!v.length, 'cor automática com contraste legível ' + v.join('; '));
-      ok(!p.errs.length, 'sem erros de JavaScript ' + p.errs.join(' | ')); }
+      await p.selectOption('#gym', '__new'); await p.fill('#gymname', 'Selfit'); await p.click('[data-a=addgym]'); await p.waitForTimeout(250);
+      ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())) === '#ff6600', 'academia escolhida da lista de redes recebe a cor definida no painel');
+      ok((await p.$$eval('#gymlist option', o => o.length)) >= 0, 'lista de redes aparece como sugestão');
+      const ad = await page(b); await user(ad); await ad.goto(M + '#admin'); await ad.waitForSelector('.gymrow', { timeout: 8000 });
+      await ad.fill('.gymrow:nth-of-type(3) input[data-gk=n]', 'Panobianco'); await ad.$eval('input[type=color][data-gi="2"]', e => { e.value = '#e4002b'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+      await ad.click('[data-a=admgyms]'); await ad.waitForTimeout(400);
+      const sv = (await fetch(M + 'api/_mock').then(r => r.json())).gymsSaved || [];
+      ok(sv.some(g => g.n === 'Panobianco' && g.c === '#e4002b'), 'admin define a cor de uma rede no painel');
+      const va = await axeScan(ad); ok(!va.length, 'painel de redes e cores sem problemas de acessibilidade ' + va.join('; '));
+      ok(!p.errs.length && !ad.errs.length, 'sem erros de JavaScript ' + p.errs.concat(ad.errs).join(' | ')); }
 
     console.log('App Android (Google Play): sem preço nem pagamento');
     { const p = await page(b); await p.goto(M + '?app=android'); await p.waitForSelector('.hero', { timeout: 8000 });

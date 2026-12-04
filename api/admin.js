@@ -1,6 +1,6 @@
 // Painel admin: só usuários com papel "admin" no Neon Auth.
 import { userId, sql, json, isAdmin, getSetting, safe } from './_lib/auth.js';
-import { paywallOn, priceCents, mpReady, promoCfg, trialDays } from './_lib/access.js';
+import { paywallOn, priceCents, mpReady, promoCfg, trialDays, gymList } from './_lib/access.js';
 
 async function guard(req) {
   const uid = await userId(req);
@@ -54,7 +54,7 @@ async function getHandler(req) {
   const orders = await sql`SELECT o.id, o.created_at, o.paid_at, o.status, o.price_cents, o.method, (o.sub_id IS NOT NULL) AS sub, u.email
     FROM ft_orders o LEFT JOIN neon_auth."user" u ON u.id::text = o.user_id WHERE o.status <> 'aberto' ORDER BY o.created_at DESC LIMIT 50`;
   const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
-  return json({ stats: await stats(), trial: await trialDays(), me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
+  return json({ stats: await stats(), trial: await trialDays(), gyms: await gymList(), me: g.uid, signupOpen: await getSetting('signup_open', true), paywall: await paywallOn(), price: await priceCents(), promo: await promoCfg(), mp: mpReady(), users, messages, orders });
 }
 
 // { action: 'role', id, role: 'admin' | 'user' }  ou  { action: 'signup', open: boolean }
@@ -95,6 +95,17 @@ async function postHandler(req) {
     for (const [k, v] of [['promo_price_cents', c], ['promo_months', m]])
       await sql`INSERT INTO ft_settings (key, value) VALUES (${k}, ${JSON.stringify(v)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     return json({ ok: true });
+  }
+  if (b.action === 'gyms') {
+    if (!Array.isArray(b.gyms) || b.gyms.length > 60) return json({ error: 'bad_request' }, 400);
+    const seen = new Set(), list = [];
+    for (const g of b.gyms) {
+      const n = String(g && g.n || '').trim().slice(0, 40), c = String(g && g.c || '');
+      if (!n || seen.has(n.toLowerCase())) continue;
+      seen.add(n.toLowerCase()); list.push({ n, c: /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null });
+    }
+    await sql`INSERT INTO ft_settings (key, value) VALUES ('gyms', ${JSON.stringify(list)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+    return json({ ok: true, gyms: list });
   }
   if (b.action === 'trial') {
     const d = Math.round(Number(b.days));

@@ -10,7 +10,15 @@ export const DAYS = 30;            // cada pagamento libera 30 dias (mensalidade
 export const RENEW_DAYS = 7;       // dá para renovar a partir de 7 dias antes de vencer
 export const DEFAULT_PROMO = { price: 999, months: 3 }; // promoção: as 3 primeiras mensalidades a R$ 9,99
 export const DEFAULT_TRIAL = 7;   // teste grátis: dias para conta nova (0 = sem teste)
-export const GRACE_DAYS = 3;       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
+export const GRACE_DAYS = 3;
+// Redes de academia oferecidas na lista do app, com a cor da marca (null = cor automática pelo nome até o admin definir).
+export const DEFAULT_GYMS = [['Smart Fit', '#ffb612'], ['Bio Ritmo', '#d7192d'], ['Bluefit', '#0057b8'], ['SkyFit', null], ['Selfit', null], ['Panobianco', null],
+  ['Bodytech', null], ['Fórmula Academia', null], ['Just Fit', null], ['Pratique Fitness', null], ['Cia Athletica', null], ['Ironberg', null], ["Gold's Gym", null]].map(([n, c]) => ({ n, c }));
+/** Lista de redes e cores (editável no painel admin). */
+export async function gymList() {
+  const g = await getSetting('gyms', null);
+  return Array.isArray(g) ? g.filter(x => x && typeof x.n === 'string').map(x => ({ n: x.n.slice(0, 40), c: /^#[0-9a-f]{6}$/i.test(x.c || '') ? x.c.toLowerCase() : null })) : DEFAULT_GYMS;
+}       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
 export const REF_DAYS = 30;        // indicação: dias ganhos por amigo que pagou a 1ª mensalidade
 export const REF_MAX_YEAR = 12;    // limite de recompensas por indicação em 12 meses
 const SUB_STATUS = { pending: 'pendente', authorized: 'ativa', paused: 'pausada', cancelled: 'cancelada' };
