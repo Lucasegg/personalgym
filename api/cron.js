@@ -1,7 +1,8 @@
 // Tarefas diárias (Vercel Cron, ~7h30 de Brasília): confere assinaturas no Mercado Pago,
 // avisa sobre mensalidade perto de vencer/vencida e manda o lembrete de treino do dia.
 import { sql, json, safe } from './_lib/auth.js';
-import { accessOf, mpReady, syncSub } from './_lib/access.js';
+import { accessOf, mpReady, syncSub, processReferrals } from './_lib/access.js';
+import { audit } from './_lib/audit.js';
 import { notify } from './_lib/notify.js';
 
 const TZ = 'America/Sao_Paulo';
@@ -92,9 +93,10 @@ async function getHandler(req) {
     if (!run.length) return json({ ok: true, skipped: true });
   }
   const out = {};
-  for (const [k, f] of [['assinaturas', assinaturas], ['vencimentos', vencimentos], ['ativacao', ativacao], ['lembretes', lembretes]]) {
+  for (const [k, f] of [['assinaturas', assinaturas], ['indicacoes', processReferrals], ['vencimentos', vencimentos], ['ativacao', ativacao], ['lembretes', lembretes]]) {
     try { out[k] = await f(); } catch (e) { console.error('cron_' + k, e?.message); out[k] = 'erro'; }
   }
+  await audit(req, 'acao', 'cron', { detail: out });
   return json(out);
 }
 

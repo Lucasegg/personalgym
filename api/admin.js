@@ -18,6 +18,7 @@ function situacao(u) {
   if (r.includes('admin')) return 'admin';
   if (r.includes('colab')) return 'colaborador';
   if (u.access === 'cortesia') return 'cortesia';
+  if (u.access === 'removido') return 'acesso removido';
   if (u.access === 'antigo') return 'conta antiga';
   if (u.access === 'teste') return u.access_until && new Date(u.access_until) > new Date() ? 'teste grátis' : 'teste encerrado';
   if (u.access === 'pago') return u.access_until && new Date(u.access_until) > new Date() ? 'pagou (em dia)' : 'não pagou (vencida)';
@@ -51,8 +52,8 @@ async function stats() {
   const vencem = await sql`SELECT u.email, a.expires_at, a.kind FROM ft_access a JOIN neon_auth."user" u ON u.id::text = a.user_id
     WHERE a.kind IN ('pago', 'teste') AND a.expires_at BETWEEN now() AND now() + interval '7 days'
       AND NOT EXISTS (SELECT 1 FROM ft_subs s WHERE s.user_id = a.user_id AND s.status = 'ativa') ORDER BY a.expires_at LIMIT 30`;
-  const [r] = await sql`SELECT count(*)::int AS entraram, count(rewarded_at)::int AS pagaram FROM ft_referrals`;
-  return { ...m, meses, ...a, testeFim: t.fim, testePagou: t.pagou, vencem, refEntraram: r.entraram, refPagaram: r.pagaram };
+  const [r] = await sql`SELECT count(*)::int AS entraram, count(*) FILTER (WHERE status = 'premiada')::int AS pagaram, count(*) FILTER (WHERE status = 'bloqueada')::int AS bloqueadas FROM ft_referrals`;
+  return { ...m, meses, ...a, testeFim: t.fim, testePagou: t.pagou, vencem, refEntraram: r.entraram, refPagaram: r.pagaram, refBloqueadas: r.bloqueadas };
 }
 
 async function getHandler(req) {
@@ -64,7 +65,7 @@ async function getHandler(req) {
       (SELECT max(s."updatedAt") FROM neon_auth.session s WHERE s."userId" = u.id) AS seen,
       a.kind AS access, a.granted_at AS access_at, a.note AS access_note, a.expires_at AS access_until,
       (SELECT s.status FROM ft_subs s WHERE s.user_id = u.id::text ORDER BY (s.status = 'ativa') DESC, s.created_at DESC LIMIT 1) AS sub,
-      (SELECT count(*) FROM ft_referrals r WHERE r.referrer = u.id::text AND r.rewarded_at IS NOT NULL)::int AS refs
+      (SELECT count(*) FROM ft_referrals r WHERE r.referrer = u.id::text AND r.status = 'premiada')::int AS refs
     FROM neon_auth."user" u LEFT JOIN ft_access a ON a.user_id = u.id::text ORDER BY u."createdAt"`;
   if (g.role === 'colab') {
     const messages = await sql`SELECT id, created_at, name, email, subject, body, read FROM ft_messages ORDER BY created_at DESC LIMIT 100`;
@@ -143,7 +144,7 @@ async function postHandler(req) {
       const note = typeof b.note === 'string' ? b.note.slice(0, 120) : null;
       await sql`INSERT INTO ft_access (user_id, kind, granted_by, note) VALUES (${b.id}, 'cortesia', ${g.uid}, ${note})
         ON CONFLICT (user_id) DO UPDATE SET kind = 'cortesia', granted_by = EXCLUDED.granted_by, note = EXCLUDED.note, granted_at = now(), expires_at = NULL`;
-    } else await sql`DELETE FROM ft_access WHERE user_id = ${b.id}`;
+    } else await sql`UPDATE ft_access SET kind = 'removido', expires_at = now(), note = 'acesso removido pelo admin', granted_by = ${g.uid}, granted_at = now() WHERE user_id = ${b.id}`;
     return json({ ok: true });
   }
   if (b.action === 'msgread') {

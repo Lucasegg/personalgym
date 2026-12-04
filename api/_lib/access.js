@@ -26,6 +26,26 @@ export async function gymList() {
 }       // assinatura no cartão ativa: tolerância enquanto a cobrança do mês é processada
 export const REF_DAYS = 30;        // indicação: dias ganhos por amigo que pagou a 1ª mensalidade
 export const REF_MAX_YEAR = 12;    // limite de recompensas por indicação em 12 meses
+export const REF_WAIT_DAYS = 7;    // a recompensa sai 7 dias depois do pagamento do amigo (prazo de arrependimento, CDC art. 49)
+
+/** Hash do e-mail normalizado: minúsculas, sem "+apelido" e, no Gmail, sem pontos (a mesma caixa de entrada). */
+export function emailHash(email) {
+  const e = String(email || '').trim().toLowerCase(), at = e.lastIndexOf('@');
+  if (at < 1) return null;
+  let user = e.slice(0, at).split('+')[0], dom = e.slice(at + 1);
+  if (dom === 'googlemail.com') dom = 'gmail.com';
+  if (dom === 'gmail.com') user = user.replace(/\./g, '');
+  return createHash('sha256').update('em|' + user + '@' + dom).digest('hex').slice(0, 40);
+}
+/** Quem pagou (CPF/CNPJ, conta do Mercado Pago, cartão, e-mail de pagamento) em códigos (hash), separados por vírgula. */
+export function payerHash(pg) {
+  const p = (pg && pg.payer) || {}, c = (pg && pg.card) || {};
+  const doc = p.identification && p.identification.number ? 'doc:' + String(p.identification.number).replace(/\D/g, '') : null;
+  const parts = [doc && doc.length > 6 ? doc : null, p.id ? 'mp:' + p.id : null,
+    c.last_four_digits ? 'card:' + (c.first_six_digits || '') + c.last_four_digits + (c.expiration_month || '') + (c.expiration_year || '') : null,
+    p.email ? 'em:' + emailHash(p.email) : null].filter(Boolean);
+  return parts.length ? parts.map(x => createHash('sha256').update(x).digest('hex').slice(0, 24)).join(',') : null;
+}
 const SUB_STATUS = { pending: 'pendente', authorized: 'ativa', paused: 'pausada', cancelled: 'cancelada' };
 
 /** O Mercado Pago está configurado neste ambiente? */
@@ -51,8 +71,10 @@ async function startTrial(uid, ipH) {
   const days = await trialDays();
   if (!days || (await roleOf(uid)) !== 'user') return null;
   // Contra contas falsas em série: só com e-mail confirmado e no máximo 3 testes por rede (IP) em 30 dias.
-  const [u] = await sql`SELECT "emailVerified" AS ok FROM neon_auth."user" WHERE id::text = ${uid}`;
+  const [u] = await sql`SELECT "emailVerified" AS ok, email FROM neon_auth."user" WHERE id::text = ${uid}`;
   if (!u || !u.ok) return { verify: true };
+  const eh = emailHash(u.email);
+  if (eh) { const [m] = await sql`SELECT 1 FROM ft_email_marks WHERE email_hash = ${eh} AND kind = 'teste'`; if (m) return null; } // esse e-mail já usou o teste
   if (ipH) {
     const [c] = await sql`SELECT count(*)::int AS n FROM ft_auth_attempts WHERE kind = 'trial' AND ip_hash = ${ipH} AND created_at > now() - interval '30 days'`;
     if (c.n >= 3) return null;
@@ -62,6 +84,7 @@ async function startTrial(uid, ipH) {
   const [a] = await sql`INSERT INTO ft_access (user_id, kind, note, expires_at) VALUES (${uid}, 'teste', 'teste grátis', now() + make_interval(days => ${days}))
     ON CONFLICT (user_id) DO NOTHING RETURNING kind, expires_at`;
   if (a && ipH) await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, ok) VALUES ('trial', ${ipH}, true)`;
+  if (a && eh) await sql`INSERT INTO ft_email_marks (email_hash, kind) VALUES (${eh}, 'teste') ON CONFLICT DO NOTHING`;
   return a || null;
 }
 
@@ -152,7 +175,7 @@ export async function applyPayment(pg) {
   if (pg.status === 'approved') {
     if (pg.currency_id !== 'BRL' || Math.round(Number(pg.transaction_amount) * 100) !== o.price_cents) return o.status;
     // Só a primeira confirmação de cada pedido soma dias (avisos repetidos não estendem de novo).
-    const done = await sql`UPDATE ft_orders SET status = 'pago', mp_payment_id = ${String(pg.id)}, method = ${pg.payment_type_id || null}, paid_at = now() WHERE id = ${o.id} AND status = 'aberto' RETURNING days`;
+    const done = await sql`UPDATE ft_orders SET status = 'pago', mp_payment_id = ${String(pg.id)}, method = ${pg.payment_type_id || null}, payer_hash = ${payerHash(pg)}, paid_at = now() WHERE id = ${o.id} AND status = 'aberto' RETURNING days`;
     if (done.length) await afterPaid(o.user_id, o.id, done[0].days || DAYS);
     return 'pago';
   }
@@ -219,23 +242,54 @@ async function afterPaid(uid, orderId, days) {
 async function afterRefund(uid, orderId, days) {
   { const { audit } = await import('./audit.js'); await audit(null, 'seguranca', 'estorno_ou_contestacao', { severity: 'aviso', userId: uid, detail: { pedido: String(orderId).slice(0, 8) } }); }
   await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${days}) WHERE user_id = ${uid} AND kind = 'pago' AND expires_at IS NOT NULL`;
-  const r = await sql`UPDATE ft_referrals SET rewarded_at = NULL, order_id = NULL WHERE order_id = ${orderId}::uuid RETURNING referrer`;
-  if (r.length) await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${REF_DAYS}) WHERE user_id = ${r[0].referrer} AND kind = 'pago' AND expires_at IS NOT NULL`;
+  const [old] = await sql`SELECT referrer, status FROM ft_referrals WHERE order_id = ${orderId}::uuid AND status IN ('aguardando', 'premiada')`;
+  if (old) {
+    await sql`UPDATE ft_referrals SET status = 'cancelada', reason = 'estorno', rewarded_at = NULL WHERE order_id = ${orderId}::uuid`;
+    if (old.status === 'premiada') await sql`UPDATE ft_access SET expires_at = expires_at - make_interval(days => ${REF_DAYS}) WHERE user_id = ${old.referrer} AND kind = 'pago' AND expires_at IS NOT NULL`;
+  }
 }
 
-/** 1º pagamento de quem foi indicado: quem indicou ganha 30 dias (até 12 por ano). */
+/** 1º pagamento de quem foi indicado: confere fraude e deixa a recompensa aguardando o prazo de 7 dias. */
 async function rewardReferral(uid, orderId) {
-  const [r] = await sql`UPDATE ft_referrals SET rewarded_at = now(), order_id = ${orderId}::uuid WHERE referred = ${uid} AND rewarded_at IS NULL RETURNING referrer`;
+  const [r] = await sql`UPDATE ft_referrals SET status = 'aguardando', order_id = ${orderId}::uuid WHERE referred = ${uid} AND status = 'pendente' RETURNING referrer, email_hash`;
   if (!r) return;
-  const [c] = await sql`SELECT count(*)::int AS n FROM ft_referrals WHERE referrer = ${r.referrer} AND rewarded_at > now() - interval '365 days'`;
-  if (c.n > REF_MAX_YEAR) return;
-  await addDays(r.referrer, REF_DAYS);
-  const { notify } = await import('./notify.js');
-  await notify(r.referrer, 'indicacao', String(orderId), {
-    title: 'Você ganhou 30 dias no GymGuia!',
-    body: 'Um amigo que você indicou ativou a conta. Somamos 30 dias ao seu acesso.',
-    url: '/#progresso', button: 'Ver minha conta',
-  }, { email: true });
+  const why = await referralFraud(r.referrer, uid, orderId, r.email_hash);
+  const { audit } = await import('./audit.js');
+  if (why) {
+    await sql`UPDATE ft_referrals SET status = 'bloqueada', reason = ${why} WHERE referred = ${uid}`;
+    await audit(null, 'seguranca', 'indicacao_bloqueada', { severity: 'alta', userId: uid, detail: { motivo: why } });
+  }
+}
+
+/** Sinais de autoindicação: mesmo pagador (CPF, conta MP, cartão ou e-mail de pagamento) ou mesmo e-mail normalizado. */
+async function referralFraud(referrer, referred, orderId, refEmailHash) {
+  const [[mine], theirs, [ru]] = await Promise.all([
+    sql`SELECT payer_hash FROM ft_orders WHERE id = ${orderId}::uuid`,
+    sql`SELECT payer_hash FROM ft_orders WHERE user_id = ${referrer} AND payer_hash IS NOT NULL`,
+    sql`SELECT email FROM neon_auth."user" WHERE id::text = ${referrer}`,
+  ]);
+  if (ru && refEmailHash && emailHash(ru.email) === refEmailHash) return 'mesmo_email';
+  const a = new Set(String(mine && mine.payer_hash || '').split(',').filter(Boolean));
+  if (a.size && theirs.some(o => String(o.payer_hash).split(',').some(x => a.has(x)))) return 'mesmo_pagador';
+  return null;
+}
+
+/** Tarefa diária: libera 30 dias para quem indicou quando o pagamento do amigo completou 7 dias sem estorno. */
+export async function processReferrals() {
+  const rows = await sql`SELECT r.referred, r.referrer, r.order_id FROM ft_referrals r JOIN ft_orders o ON o.id = r.order_id
+    WHERE r.status = 'aguardando' AND o.status = 'pago' AND o.paid_at < now() - make_interval(days => ${REF_WAIT_DAYS})`;
+  const { audit } = await import('./audit.js'), { notify } = await import('./notify.js');
+  let n = 0;
+  for (const r of rows) {
+    const [c] = await sql`SELECT count(*)::int AS n FROM ft_referrals WHERE referrer = ${r.referrer} AND status = 'premiada' AND rewarded_at > now() - interval '365 days'`;
+    if (c.n >= REF_MAX_YEAR) { await sql`UPDATE ft_referrals SET status = 'bloqueada', reason = 'limite_anual' WHERE referred = ${r.referred}`; continue; }
+    const up = await sql`UPDATE ft_referrals SET status = 'premiada', rewarded_at = now() WHERE referred = ${r.referred} AND status = 'aguardando' RETURNING 1`;
+    if (!up.length) continue;
+    await addDays(r.referrer, REF_DAYS); n++;
+    await audit(null, 'acao', 'indicacao_premiada', { userId: r.referrer });
+    await notify(r.referrer, 'indicacao', String(r.order_id), { title: 'Você ganhou 30 dias no GymGuia!', body: 'Um amigo que você indicou ativou a conta. Somamos 30 dias ao seu acesso.', url: '/#indique', button: 'Ver minhas indicações' }, { email: true });
+  }
+  return n;
 }
 
 // ───────────────────────── assinatura no cartão (Mercado Pago, preapproval) ─────────────────────────
@@ -289,8 +343,8 @@ export async function applySubPayment(sub, pg) {
     const cents = Math.round(Number(pg.transaction_amount) * 100);
     const [base, promo] = await Promise.all([priceCents(), promoCfg()]);
     if (pg.currency_id !== 'BRL' || ![sub.amount_cents, base, promo.price].includes(cents)) { console.warn('assinatura_valor', pid, cents); return 'divergente'; }
-    const ins = await sql`INSERT INTO ft_orders (user_id, status, price_cents, mp_pref_id, mp_payment_id, method, paid_at, days, sub_id)
-      VALUES (${sub.user_id}, 'pago', ${cents}, ${sub.mp_preapproval_id}, ${pid}, ${pg.payment_type_id || 'credit_card'}, now(), ${DAYS}, ${sub.id})
+    const ins = await sql`INSERT INTO ft_orders (user_id, status, price_cents, mp_pref_id, mp_payment_id, method, paid_at, days, sub_id, payer_hash)
+      VALUES (${sub.user_id}, 'pago', ${cents}, ${sub.mp_preapproval_id}, ${pid}, ${pg.payment_type_id || 'credit_card'}, now(), ${DAYS}, ${sub.id}, ${payerHash(pg)})
       ON CONFLICT (mp_payment_id) WHERE mp_payment_id IS NOT NULL DO NOTHING RETURNING id`;
     if (ins.length) {
       await afterPaid(sub.user_id, ins[0].id, DAYS);
