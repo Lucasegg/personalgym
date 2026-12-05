@@ -208,6 +208,38 @@ async function page(b, opts = {}) {
       ok((await q.textContent('main')).includes('Sua mensalidade vence em 3 dias'), 'faltando 3 dias o app avisa e oferece renovar');
       ok(p.errs.length === 0 && q.errs.length === 0, 'sem erros de JavaScript ' + p.errs.concat(q.errs).join(' | ')); }
 
+    console.log('Idiomas: português, inglês e espanhol');
+    { const q = await page(b); await q.goto(M); await q.waitForSelector('.lang summary', { timeout: 8000 });
+      ok((await q.textContent('.lang summary')).includes('Português (BR)') && !!(await q.$('.lang summary svg.flag')) && (await q.evaluate(() => document.documentElement.lang)) === 'pt-BR', 'seletor de idioma no topo (bandeira + "Português (BR)")');
+      await q.click('.lang summary'); const ops = await q.$$eval('.lopt', e => e.map(x => x.textContent.trim()));
+      ok(ops.join('|') === 'Português (BR)|English|Español' && (await q.$$('.lopt svg.flag')).length === 3, 'opções: Português (BR), English e Español, cada uma com bandeira');
+      await Promise.all([q.waitForEvent('load'), q.click('.lopt[data-l=en]')]); await q.waitForSelector('#landing', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(600);
+      const t = await q.textContent('#landing');
+      ok(t.includes('Your pocket personal trainer') && t.includes('Create account') && !t.includes('Criar conta') && (await q.evaluate(() => document.documentElement.lang)) === 'en', 'em inglês a tela inicial fica toda em inglês');
+      ok((await q.textContent('.lang summary')).includes('English'), 'a escolha fica salva (English no topo)');
+      const ax = await axeScan(q); ok(ax.length === 0, 'tela em inglês acessível (axe) ' + ax.join(' | '));
+      await q.click('.lang summary'); await Promise.all([q.waitForEvent('load'), q.click('.lopt[data-l=es]')]); await q.waitForSelector('#landing', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(600);
+      ok((await q.textContent('#landing')).includes('Crear cuenta'), 'troca para espanhol');
+      await q.click('.lang summary'); await Promise.all([q.waitForEvent('load'), q.click('.lopt[data-l=pt]')]); await q.waitForSelector('#landing', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(400);
+      ok((await q.textContent('#landing')).includes('Criar conta'), 'volta para português');
+      // cobertura: telas principais sem frase faltando (nomes, e-mails, siglas e referências em inglês ficam como estão)
+      const IGUAL = new Set(['Admin', 'Backup', 'Bike', 'Cardio', 'Core', 'Dead bug', 'FFMI', 'Info', 'Login', 'Ranking', 'Volume', 'Smart Fit', 'Skyfit', 'Gaviões', 'Gym', 'Guia', 'admin', 'auto', 'check-in', 'info', 'kg', 'reps', 'R$ {0}', 'RIR {0}–{1}', 'R{0}', 'S{0}', 'Gym<0>Guia</0>', '{0} kg', '{0} min', '{0} reps', '{0} s', '+{0} kg', '+{0} s', '−{0} kg', '−{0} s', '{0}, {1} AM', '{0}, {1} PM', '{0}: {1} kg × {2}']);
+      const ignora = k => IGUAL.has(k) || k.includes('@') || /^(Lucas|Atleta|Ana|Bia|Caio|Col|Tes|Ven|Ass|Marina)\b/.test(k) || /^[A-Z]( ·)?$/.test(k) || / et al\.|, \{\d\}[.;]|Sports Med|Med Sci|Nutr|J Appl|J Sport|J Strength|SportRxiv|NHRC|Obes Rev|acsm\.org|Position|Panel on|Prediction of|Hodgdon/.test(k);
+      for (const lg of ['en', 'es']) {
+        const z = await page(b); await user(z, { email: 'atleta-' + lg + '@teste.com', id: 'id-l' + lg, name: 'Atleta Teste' });
+        await z.addInitScript(lg => { localStorage.setItem('gg-lang', lg); localStorage.setItem('gg-i18n-collect', '2'); }, lg);
+        const falta = new Set();
+        for (const r of ['#hoje', '#plano', '#nutricao', '#progresso', '#ranking', '#corpo', '#conta', '#indique', '#faq']) {
+          await z.goto(M + r); await z.waitForSelector('main', { state: 'visible', timeout: 8000 }); await z.waitForTimeout(900);
+          const m = await z.evaluate(() => window.__i18n && window.__i18n.miss ? [...window.__i18n.miss] : ['(sem coleta)']);
+          // em espanhol, palavras iguais ao português não precisam de entrada no dicionário
+          m.forEach(k => { if (!ignora(k) && (lg === 'en' || /[çãõêô]|ção|ões/.test(k))) falta.add(k); });
+        }
+        ok(falta.size === 0, `telas principais traduzidas (${lg})` + (falta.size ? ': ' + [...falta].slice(0, 8).join(' | ') : ''));
+        ok(z.errs.length === 0, 'sem erros de JavaScript em ' + lg + ' ' + z.errs.join(' | '));
+      }
+    }
+
     console.log('Ranking do mês e insígnias');
     ok(fs.readdirSync(path.join(ROOT, 'api')).filter(f => f.endsWith('.js')).length <= 12, 'no máximo 12 funções em api/ (limite do plano da Vercel)');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());

@@ -4,6 +4,12 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT = ROOT
 os.makedirs(OUT, exist_ok=True)
 src = open(os.path.join(ROOT, 'src', 'app.html'), encoding='utf-8').read()
+# versão dos dicionários de idioma (i18n/*.json) para o navegador não usar cópia velha
+import hashlib
+_h = hashlib.sha256()
+for _f in sorted(os.listdir(os.path.join(ROOT, 'i18n'))) if os.path.isdir(os.path.join(ROOT, 'i18n')) else []:
+    _h.update(open(os.path.join(ROOT, 'i18n', _f), 'rb').read())
+src = src.replace('__I18NV__', _h.hexdigest()[:10])
 
 title = re.search(r'<title>.*?</title>', src).group(0)
 body = src.replace(title, '', 1)
