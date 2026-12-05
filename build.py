@@ -7,7 +7,7 @@ src = open(os.path.join(ROOT, 'src', 'app.html'), encoding='utf-8').read()
 # versão dos dicionários de idioma (i18n/*.json) para o navegador não usar cópia velha
 import hashlib
 _h = hashlib.sha256()
-for _f in sorted(os.listdir(os.path.join(ROOT, 'i18n'))) if os.path.isdir(os.path.join(ROOT, 'i18n')) else []:
+for _f in sorted(f for f in os.listdir(os.path.join(ROOT, 'i18n')) if f.endswith('.json') and not f.startswith('_')) if os.path.isdir(os.path.join(ROOT, 'i18n')) else []:
     _h.update(open(os.path.join(ROOT, 'i18n', _f), 'rb').read())
 src = src.replace('__I18NV__', _h.hexdigest()[:10])
 

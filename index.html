@@ -483,7 +483,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=lang]');
 document.documentElement.lang=LANGS.find(l=>l[0]===LANG)[2];
 let i18nCollect='';try{i18nCollect=localStorage.getItem('gg-i18n-collect')||''}catch(e){} // '1' = coleta tudo (dicionário vazio); '2' = usa o dicionário e anota o que falta
 if(LANG!=='pt'){document.documentElement.classList.add('i18n-wait');const go=d=>{if(I18N.D)return;I18N.D=d||{};if(i18nCollect){I18N.miss=new Set();window.__i18n=I18N}const run=()=>{i18nStart();document.documentElement.classList.remove('i18n-wait')};document.body?run():addEventListener('DOMContentLoaded',run)};
- if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=5f21058c69',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
+ if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=eebd7f14f6',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
 
 const DAY=864e5;
 const M={pe:'Peito',co:'Costas',om:'Ombros',bi:'Bíceps',tr:'Tríceps',qu:'Quadríceps',po:'Posteriores',gl:'Glúteos',pa:'Panturrilhas',ab:'Core'};
