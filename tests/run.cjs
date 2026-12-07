@@ -223,13 +223,13 @@ async function page(b, opts = {}) {
       await q.click('.lang summary'); await Promise.all([q.waitForEvent('load'), q.click('.lopt[data-l=pt]')]); await q.waitForSelector('#landing', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(400);
       ok((await q.textContent('#landing')).includes('Criar conta'), 'volta para português');
       // cobertura: telas principais sem frase faltando (nomes, e-mails, siglas e referências em inglês ficam como estão)
-      const IGUAL = new Set(['Admin', 'Backup', 'Bike', 'Cardio', 'Core', 'Dead bug', 'FFMI', 'Info', 'Login', 'Ranking', 'Volume', 'Smart Fit', 'Skyfit', 'Gaviões', 'Gym', 'Guia', 'admin', 'auto', 'check-in', 'info', 'kg', 'reps', 'R$ {0}', 'RIR {0}–{1}', 'R{0}', 'S{0}', 'Gym<0>Guia</0>', '{0} kg', '{0} min', '{0} reps', '{0} s', '+{0} kg', '+{0} s', '−{0} kg', '−{0} s', '{0}, {1} AM', '{0}, {1} PM', '{0}: {1} kg × {2}']);
-      const ignora = k => IGUAL.has(k) || k.includes('@') || /^(Lucas|Atleta|Ana|Bia|Caio|Col|Tes|Ven|Ass|Marina)\b/.test(k) || /^[A-Z]( ·)?$/.test(k) || / et al\.|, \{\d\}[.;]|Sports Med|Med Sci|Nutr|J Appl|J Sport|J Strength|SportRxiv|NHRC|Obes Rev|acsm\.org|Position|Panel on|Prediction of|Hodgdon/.test(k);
+      const IGUAL = new Set(['Admin', 'Backup', 'Bike', 'Cardio', 'Core', 'Dead bug', 'FFMI', 'Info', 'Login', 'Ranking', 'Volume', 'Smart Fit', 'Skyfit', 'Gaviões', 'Gym', 'Guia', 'admin', 'auto', 'check-in', 'info', 'kg', 'reps', 'R$ {0}', 'RIR {0}–{1}', 'R{0}', 'S{0}', 'Gym<0>Guia</0>', '{0} kg', '{0} min', '{0} reps', '{0} s', '+{0} kg', '+{0} s', '−{0} kg', '−{0} s', '{0}, {1} AM', '{0}, {1} PM', '{0}: {1} kg × {2}', '{0}–{1} s']);
+      const ignora = k => IGUAL.has(k) || k.includes('@') || /^(Lucas|Atleta|Ana|Bia|Caio|Col|Tes|Ven|Ass|Marina)\b/.test(k) || /^[A-Z]( ·)?$/.test(k) || / et al\.|^(David Behm|Anthony Blazevich)$|^(Behm DG|Herbert RD|Thomas E|Afonso J)|ACSM\. Progression|^Schoenfeld, Ogborn|Healthcare, |Cochrane, |Int J Sports Med, |Appl Physiol|, \{\d\}[.;]|Sports Med|Med Sci|Nutr|J Appl|J Sport|J Strength|SportRxiv|NHRC|Obes Rev|acsm\.org|Position|Panel on|Prediction of|Hodgdon/.test(k);
       for (const lg of ['en', 'es']) {
         const z = await page(b); await user(z, { email: 'atleta-' + lg + '@teste.com', id: 'id-l' + lg, name: 'Atleta Teste' });
         await z.addInitScript(lg => { localStorage.setItem('gg-lang', lg); localStorage.setItem('gg-i18n-collect', '2'); }, lg);
         const falta = new Set();
-        for (const r of ['#hoje', '#plano', '#nutricao', '#progresso', '#ranking', '#corpo', '#conta', '#indique', '#faq']) {
+        for (const r of ['#hoje', '#plano', '#nutricao', '#progresso', '#ranking', '#corpo', '#conta', '#indique', '#faq', '#alongamento', '#ciencia']) {
           await z.goto(M + r); await z.waitForSelector('main', { state: 'visible', timeout: 8000 }); await z.waitForTimeout(900);
           const m = await z.evaluate(() => window.__i18n && window.__i18n.miss ? [...window.__i18n.miss] : ['(sem coleta)']);
           // em espanhol, palavras iguais ao português não precisam de entrada no dicionário
@@ -239,6 +239,30 @@ async function page(b, opts = {}) {
         ok(z.errs.length === 0, 'sem erros de JavaScript em ' + lg + ' ' + z.errs.join(' | '));
       }
     }
+
+    console.log('Alongamento e mobilidade');
+    { const d0 = new Date(), hoje = (() => { const x = new Date(d0); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); })();
+      const q = await page(b); await user(q, { email: 'alonga@teste.com', id: 'id-al', name: 'Alonga' });
+      await q.addInitScript(L => { if (!localStorage.getItem('ft-logs')) localStorage.setItem('ft-logs', JSON.stringify(L)); }, [{ id: 'al1', date: hoje, sid: 0, dur: 40, ex: [{ v: 'hpush:0', p: 'hpush', sets: [{ kg: 50, r: 8 }] }, { v: 'triceps:0', p: 'triceps', sets: [{ kg: 20, r: 10 }] }] }]);
+      await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      ok(!!(await q.$('[data-a=stgo][data-s=din]')) && !!(await q.$('[data-a=stgo][data-s=pos]')), 'treino de hoje tem atalhos: aquecimento dinâmico e alongar depois');
+      await q.goto(M + '#alongamento'); await q.waitForSelector('.stcard', { timeout: 8000 });
+      const t = await q.textContent('#view');
+      ok((await q.$$('.stcard')).length === 4 && t.includes('Aquecimento dinâmico') && t.includes('Pós-treino de hoje') && t.includes('Corpo todo') && t.includes('Lombar e quadril'), 'quatro sessões: aquecimento, pós-treino, corpo todo e lombar/quadril');
+      ok(t.includes('Peitoral na parede') && t.includes('Montado pelos músculos do treino de hoje'), 'pós-treino montado pelos músculos treinados hoje (peito → peitoral)');
+      ok(t.includes('Garber') && t.includes('Behm') && t.includes('Thomas') && t.includes('Afonso') && t.includes('Cochrane') && (await q.$$('.lib .panel svg.fig')).length === 20, 'regras com referências científicas e biblioteca com 20 alongamentos ilustrados');
+      ok(await q.evaluate(() => document.querySelector('#tabs a[href="#exercicios"]').hasAttribute('aria-current')), 'aba Exercícios fica marcada no alongamento');
+      const ax = await axeScan(q); ok(ax.length === 0, 'página de alongamento acessível (axe) ' + ax.join(' | '));
+      await q.click('[data-a=stgo][data-s=pos]'); await q.waitForSelector('.stplay', { timeout: 8000 });
+      const t1 = +(await q.textContent('#sttime')); await q.waitForTimeout(2200); const t2 = +(await q.textContent('#sttime'));
+      ok((await q.textContent('.stplay')).includes('Prepare-se') && t2 < t1, 'guia começa com "Prepare-se" e o cronômetro corre');
+      const ax2 = await axeScan(q); ok(ax2.length === 0, 'guia do alongamento acessível (axe) ' + ax2.join(' | '));
+      await q.click('[data-a=stpause]'); const p1 = await q.textContent('#sttime'); await q.waitForTimeout(1500);
+      ok((await q.textContent('#sttime')) === p1 && (await q.textContent('[data-a=stpause]')).includes('Continuar'), 'pausar para o cronômetro');
+      for (let i = 0; i < 30 && await q.$('[data-a=stnext]'); i++) { await q.click('[data-a=stnext]'); await q.waitForTimeout(60); }
+      await q.waitForSelector('[data-a=stok]', { timeout: 8000 });
+      ok((await q.textContent('#view')).includes('Sessão concluída') && await q.evaluate(() => (JSON.parse(localStorage.getItem('ft-state')).along || []).length === 1), 'ao terminar, mostra a conclusão e conta a sessão da semana');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); }
 
     console.log('Ranking do mês e insígnias');
     ok(fs.readdirSync(path.join(ROOT, 'api')).filter(f => f.endsWith('.js')).length <= 12, 'no máximo 12 funções em api/ (limite do plano da Vercel)');

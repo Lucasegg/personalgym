@@ -238,7 +238,7 @@ li.editing{border:1px solid var(--line);border-radius:14px;padding:12px!importan
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn.pri.dark,.dk .btn.pri{color:#121212}
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
-.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.on,.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.chip{min-width:44px;padding:6px 8px}
 .gcor{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0}.gcor .small{flex-basis:100%}.gc{width:32px;height:32px;border-radius:50%;border:3px solid var(--card);background:var(--c);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.gc[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}.gc.obj{background:conic-gradient(#c62b24 0 25%,#f2b705 0 50%,#1f4fd8 0 75%,#2b8a3e 0)}.gthemed header.top{background:var(--hdbg)}.gthemed .brand,.gthemed .brand h1{color:var(--hdink)}.gthemed .brand h1 span{color:var(--hdacc)}.gthemed .bt small,.gthemed #sub{color:var(--hdmute)}.gthemed .acct .av{background:var(--hdacc);color:var(--hdlogofg)}.gthemed .brand svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.3));--logobg:var(--hdacc);--logofg:var(--hdlogofg)}.gthemed #sub .plate{box-shadow:0 0 0 2px var(--hdink)}
 .nwarn{border:2px solid var(--yel);background:color-mix(in srgb,var(--yel) 14%,var(--card));margin-bottom:16px;line-height:1.5}
@@ -254,7 +254,7 @@ li.editing{border:1px solid var(--line);border-radius:14px;padding:12px!importan
 .bdg.off .bi{filter:grayscale(1);opacity:.45}.bdg .bbar{display:block;height:6px;border-radius:3px;background:var(--line);margin:7px 0 3px;overflow:hidden}.bdg .bbar i{display:block;height:100%;background:var(--acc)}
 .bpop{border-radius:14px;padding:14px 16px;margin:0 0 16px;border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 9%,var(--card));animation:bpop .5s ease-out}
 .bpop .bpi{font-size:30px;margin-right:6px}.bpop ul{margin:6px 0 8px;padding-left:20px}
-@keyframes bpop{0%{transform:scale(.92);opacity:0}100%{transform:none;opacity:1}}
+@keyframes bpop{0%{transform:scale(.94)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.bpop{animation:none}}
 .lgl{list-style:none;margin:10px 0 0;padding:0}.lgi{border-top:1px solid var(--line);padding:10px 4px;min-width:0}
 .lgh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:15px}.lgh time{font-variant-numeric:tabular-nums;color:var(--mute)}.lgc{overflow-wrap:anywhere;color:var(--mute)}
@@ -269,6 +269,13 @@ html.i18n-wait body{visibility:hidden}
 .lopt:hover,.lopt:focus-visible{background:var(--field)}.lopt[aria-current]{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .lg-top .row .lang summary{background:var(--card)}
 @media (max-width:640px){.lang .lnm{display:none}.lang summary{padding:6px 9px}}
+.stplay .stbar{height:6px;border-radius:3px;background:var(--line);margin:8px 0 12px;overflow:hidden}.stplay .stbar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.stmain{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center}.stfig{background:var(--field);border-radius:16px;padding:8px}
+.stside{margin:4px 0 0;font:700 15px Inter,sans-serif;color:var(--acct)}.stph{margin:8px 0 0;font-weight:600}
+.sttime{font:700 64px/1 'Barlow Condensed',sans-serif;margin:6px 0 0;color:var(--mute)}.sttime.on{color:var(--ink)}.sttime small{font-size:24px;margin-left:4px}
+.stctl{margin-top:14px;flex-wrap:wrap;gap:8px}
+@media (max-width:640px){.stmain{grid-template-columns:1fr;justify-items:center;text-align:center}.stctl .btn{flex:1 1 40%}}
+@media (prefers-reduced-motion:reduce){.stplay .stbar i{transition:none}}
 .contagrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
 .refbox{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--card))}.refpromo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .refstrip{margin:14px 0 0;padding:10px 14px;border-radius:12px;border:1px dashed var(--red);font-size:14px;max-width:60ch}
@@ -483,7 +490,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=lang]');
 document.documentElement.lang=LANGS.find(l=>l[0]===LANG)[2];
 let i18nCollect='';try{i18nCollect=localStorage.getItem('gg-i18n-collect')||''}catch(e){} // '1' = coleta tudo (dicionário vazio); '2' = usa o dicionário e anota o que falta
 if(LANG!=='pt'){document.documentElement.classList.add('i18n-wait');const go=d=>{if(I18N.D)return;I18N.D=d||{};if(i18nCollect){I18N.miss=new Set();window.__i18n=I18N}const run=()=>{i18nStart();document.documentElement.classList.remove('i18n-wait')};document.body?run():addEventListener('DOMContentLoaded',run)};
- if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=eebd7f14f6',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
+ if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=03b39416c7',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
 
 const DAY=864e5;
 const M={pe:'Peito',co:'Costas',om:'Ombros',bi:'Bíceps',tr:'Tríceps',qu:'Quadríceps',po:'Posteriores',gl:'Glúteos',pa:'Panturrilhas',ab:'Core'};
@@ -768,6 +775,29 @@ FIGV['biceps:3']={pl:'W',nomq:1,pr:[['l',58,46,78,70],['r',34,82,30,6]],a:{H:[46
 FIGV['biceps:4']={m:1,pl:'W',a:{H:[60,17],S:[50,30],E:[49,46],W:[48,62],P:[54,62],K:[54,86],A:[54,107],T:[50,107]},b:{H:[60,17],S:[50,30],E:[49,46],W:[47,32],P:[54,62],K:[54,86],A:[54,107],T:[50,107]}};
 FIGV['triceps:1']={m:1,cb:[60,0],a:{H:[60,17],S:[50,30],E:[50,46],W:[56,38],P:[54,62],K:[54,86],A:[54,107],T:[50,107]},b:{H:[60,17],S:[50,30],E:[50,46],W:[54,62],P:[54,62],K:[54,86],A:[54,107],T:[50,107]}};
 FIGV['core:5']={a:{H:[26,74],S:[34,82],E:[34,98],W:[48,98],P:[66,98],K:[86,102],A:[104,104],T:[108,106],E2:[40,68],W2:[46,56]},b:{H:[24,62],S:[34,70],E:[34,98],W:[48,98],P:[66,80],K:[86,92],A:[104,104],T:[108,106],E2:[34,54],W2:[34,38]}};
+// Figuras dos alongamentos e da mobilidade (vista lateral; m:1 = de frente).
+Object.assign(FIG,{
+ d_braco:{m:1,a:{H:[60,14],S:[48,27],E:[36,24],W:[24,20],P:[52,60],K:[52,84],A:[52,106],T:[48,108]},b:{H:[60,14],S:[48,27],E:[40,12],W:[34,2],P:[52,60],K:[52,84],A:[52,106],T:[48,108]}},
+ d_perna:{pr:[['r',98,8,5,101]],a:{H:[66,17],S:[66,30],E:[80,34],W:[96,36],P:[64,62],K:[84,74],A:[100,82],T:[104,78],K2:[65,86],A2:[65,107]},b:{H:[68,17],S:[67,30],E:[81,34],W:[96,36],P:[64,62],K:[54,82],A:[40,96],T:[36,100],K2:[65,86],A2:[65,107]}},
+ d_gato:{a:{H:[30,78],S:[38,64],E:[38,84],W:[38,104],P:[78,64],K:[78,104],A:[98,104],T:[102,106]},b:{H:[28,58],S:[38,70],E:[38,87],W:[38,104],P:[78,68],K:[78,104],A:[98,104],T:[102,106]}},
+ d_agach:{a:{H:[60,17],S:[60,30],E:[72,32],W:[84,32],P:[60,62],K:[62,86],A:[60,107],T:[71,107]},b:{H:[64,42],S:[58,54],E:[72,52],W:[84,50],P:[42,79],K:[70,82],A:[60,107],T:[71,107]}},
+ d_afundo:{a:{H:[60,17],S:[60,30],E:[68,40],W:[74,34],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107]},b:{H:[60,33],S:[60,46],E:[68,56],W:[74,50],P:[58,77],K:[78,84],A:[77,107],T:[88,107],K2:[50,103],A2:[34,105]}},
+ d_worlds:{a:{H:[82,58],S:[74,62],E:[76,82],W:[80,102],P:[56,82],K:[80,80],A:[84,107],T:[94,107],K2:[40,100],A2:[22,104],E2:[78,82],W2:[84,102]},b:{H:[78,54],S:[72,60],E:[76,80],W:[80,102],P:[56,82],K:[80,80],A:[84,107],T:[94,107],K2:[40,100],A2:[22,104],E2:[70,44],W2:[66,28]}},
+ d_hinge:{a:{H:[61,17],S:[60,30],E:[52,44],W:[58,58],P:[58,62],K:[60,86],A:[60,107],T:[71,107]},b:{H:[90,47],S:[79,51],E:[70,60],W:[62,60],P:[47,62],K:[55,86],A:[58,107],T:[69,107]}},
+ st_quad:{pr:[['r',96,8,5,101]],a:{H:[62,17],S:[61,30],E:[56,46],W:[48,66],P:[60,62],K:[60,86],A:[46,74],T:[42,70],K2:[62,86],A2:[62,107],E2:[78,36],W2:[95,40]},b:{H:[62,17],S:[61,30],E:[55,47],W:[46,68],P:[60,62],K:[59,86],A:[44,70],T:[40,66],K2:[62,86],A2:[62,107],E2:[78,36],W2:[95,40]}},
+ st_post:{a:{H:[55,68],S:[50,80],E:[64,88],W:[78,96],P:[40,102],K:[66,103],A:[92,103],T:[96,96]},b:{H:[69,78],S:[60,86],E:[74,92],W:[90,98],P:[40,102],K:[66,103],A:[92,103],T:[96,96]}},
+ st_flex:{a:{H:[58,42],S:[58,55],E:[52,68],W:[60,80],P:[56,82],K:[78,84],A:[80,107],T:[90,107],K2:[42,106],A2:[24,106]},b:{H:[62,44],S:[62,57],E:[56,70],W:[64,82],P:[60,85],K:[80,84],A:[80,107],T:[90,107],K2:[42,106],A2:[24,106]}},
+ st_glut:{a:{H:[16,100],S:[28,102],E:[46,96],W:[66,88],P:[62,102],K2:[74,80],A2:[86,104],K:[84,76],A:[72,84],T:[68,80]},b:{H:[16,100],S:[28,102],E:[44,94],W:[62,84],P:[62,102],K2:[70,76],A2:[82,98],K:[80,72],A:[68,80],T:[64,76]}},
+ st_pant:{pr:[['r',100,6,5,103]],a:{H:[82,26],S:[78,38],E:[88,40],W:[99,40],P:[60,66],K:[74,88],A:[80,107],T:[90,107],K2:[47,86],A2:[34,107]},b:{H:[86,28],S:[82,40],E:[90,42],W:[99,42],P:[64,68],K:[78,90],A:[80,107],T:[90,107],K2:[49,87],A2:[34,107]}},
+ st_borb:{m:1,a:{H:[60,60],S:[49,72],E:[44,86],W:[52,100],P:[52,100],K:[28,96],A:[54,104],T:[57,108]},b:{H:[60,62],S:[49,74],E:[44,88],W:[52,101],P:[52,100],K:[26,103],A:[54,104],T:[57,108]}},
+ st_peito:{pr:[['r',20,6,5,103]],a:{H:[62,17],S:[60,30],E:[44,30],W:[27,30],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107]},b:{H:[67,17],S:[64,30],E:[46,30],W:[27,30],P:[62,62],K:[63,86],A:[62,107],T:[72,107],K2:[59,86],A2:[56,107]}},
+ st_dors:{pr:[['r',94,78,24,6]],a:{H:[95,70],S:[86,76],E:[96,74],W:[106,73],P:[62,82],K:[62,106],A:[40,106],T:[36,104]},b:{H:[95,80],S:[86,84],E:[96,79],W:[106,76],P:[60,82],K:[62,106],A:[40,106],T:[36,104]}},
+ st_omb:{a:{H:[62,17],S:[60,30],E:[72,34],W:[56,37],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107],E2:[64,48],W2:[71,36]},b:{H:[62,17],S:[60,30],E:[70,36],W:[54,39],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107],E2:[63,49],W2:[69,38]}},
+ st_tri:{a:{H:[63,17],S:[60,30],E:[60,8],W:[52,22],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107],E2:[71,18],W2:[62,9]},b:{H:[63,17],S:[60,30],E:[58,7],W:[50,25],P:[60,62],K:[62,86],A:[62,107],T:[72,107],K2:[58,86],A2:[56,107],E2:[70,17],W2:[60,8]}},
+ st_joel:{a:{H:[16,100],S:[28,102],E:[44,96],W:[58,84],P:[62,102],K:[62,78],A:[80,82],T:[84,78]},b:{H:[16,100],S:[28,102],E:[42,94],W:[55,80],P:[62,102],K:[56,76],A:[74,74],T:[78,70]}},
+ st_crian:{a:{H:[46,98],S:[56,94],E:[38,102],W:[20,105],P:[86,94],K:[72,106],A:[94,106],T:[98,104]},b:{H:[44,100],S:[54,96],E:[35,104],W:[16,105],P:[88,96],K:[72,106],A:[94,106],T:[98,104]}},
+ st_rot:{a:{H:[16,100],S:[28,102],E:[38,90],W:[26,80],P:[62,102],K:[74,82],A:[88,104],T:[94,106]},b:{H:[16,100],S:[28,102],E:[38,90],W:[26,80],P:[62,102],K:[82,96],A:[94,104],T:[100,106]}}
+});
 const vidURL=n=>'https://www.youtube.com/results?search_query='+encodeURIComponent('como fazer '+n+' execução correta');
 const vidLink=n=>`<a class="vlink" href="${vidURL(n)}" target="_blank" rel="noopener" aria-label="Ver vídeo de ${esc(n)} no YouTube">▶ Ver vídeo</a>`;
 const RM=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}})();
@@ -800,7 +830,7 @@ function figSVG(p,size,v){const f=(v!=null&&FIGV[p+':'+v])||FIG[p];if(!f)return 
  else if(f.pl){const k=f.pl;g+=dot(k,k==='S'?9:6,'fx-w');if(f.m&&k==='W')g+=dot(k,6,'fx-w',true);if(k==='S'||k==='P'){}}
  if(f.pad)g+=dot(f.pad,4.5,'fx-e');
  if(f.m)g+=`<circle class="fx-h" r="7" cx="60" cy="${A.H[1]}">${an('cy',A.H[1],B.H[1])}</circle>`;else g+=dot('H',7,'fx-h');
- return `<svg class="fig" viewBox="0 0 120 112" width="${size}" height="${size*112/120}" role="img" aria-label="Ilustração do movimento: ${esc(eqv?eqv[0]:EX[p].n)}">${g}</svg>`}
+ return `<svg class="fig" viewBox="0 0 120 112" width="${size}" height="${size*112/120}" role="img" aria-label="Ilustração do movimento: ${esc(eqv?eqv[0]:EX[p]?EX[p].n:(STX[p]?STX[p].n:''))}">${g}</svg>`}
 
 // ---------- Sugestão de carga (dupla progressão) ----------
 const topRep=r=>parseInt(String(r).split('–').pop());
@@ -1063,6 +1093,7 @@ function vHojeIn(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj]
   <details class="rirbox panel"><summary>Como ler o treino: séries, repetições e RIR</summary><p style="margin:8px 0 0"><b>3 × 8–10</b> = 3 séries de 8 a 10 repetições. Escolha uma carga em que você consiga ficar dentro dessa faixa.</p><p style="margin:6px 0 0"><b>RIR</b> (do inglês <i>Reps In Reserve</i>, "repetições na reserva") é quantas repetições você ainda conseguiria fazer quando para a série. <b>RIR 2</b> = você para quando sente que faria só mais 2 com boa técnica. <b>RIR 4</b> = para bem antes, com folga: é o que usamos na readaptação. <b>RIR 0</b> seria ir até a falha, que o plano evita.</p><p style="margin:6px 0 0">Na prática: se fez 10 repetições e sentia que faria mais umas 5, a carga está leve; suba. Se a 8ª já saiu no limite, está pesada para RIR 2.</p></details>
   ${cardioCard('cpre')}
   <article class="ex"><h3>Aquecimento · 8–10 min</h3><p class="small" style="margin:6px 0 0">5 min de bike ou esteira leve, mobilidade do que vai treinar hoje e 1–2 séries leves (≈50% e 75% da carga) do primeiro exercício. Essas séries não contam.</p></article>
+  <article class="ex"><h3>🧘 Alongamento</h3><p class="small" style="margin:6px 0 10px">Antes: aquecimento dinâmico (~${stMin('din')} min). Depois: alongamento dos músculos de hoje (~${stMin('pos')} min). Sessões guiadas com cronômetro.</p><div class="row"><button class="btn sm" data-a="stgo" data-s="din">🔥 Aquecimento dinâmico</button><button class="btn sm" data-a="stgo" data-s="pos">🧘 Alongar depois do treino</button></div></article>
   ${draft.ex.length?'':`<div class="panel"><h3>Treino ${s.letra} ainda vazio</h3><p>Você escolheu montar a ficha do zero. Adicione os exercícios deste treino em <a href="#plano">Plano e objetivo</a> (botão <b>+ Adicionar exercício</b> em cada treino).</p></div>`}  ${draft.ex.map((e,i)=>exCard(e,i,s,w)).join('')}
   ${addPanel(s)}
   ${cardioCard('cpos')}<p class="small muted" style="margin:-4px 0 14px">Meta semanal de cardio para o seu objetivo: ${esc(g.cardio)}</p>
@@ -1243,7 +1274,7 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
  return `<h2 style="font-size:clamp(30px,4.5vw,42px)">${LOGS.length?`${last4} ${last4===1?'treino':'treinos'} nas últimas 4 semanas`:'Seu progresso aparece aqui'}</h2>
  <p class="muted" style="margin:6px 0 16px">${LOGS.length?`Meta: ${meta} por semana. Constância é o que mais pesa na volta.`:'Conclua o primeiro treino na aba "Treino de hoje" e os gráficos começam a se formar.'}</p>
  <div class="kpis"><div class="kpi"><b>${(last4/4).toFixed(1).replace('.',',')}</b><span>treinos por semana (média de 4 semanas)</span></div><div class="kpi"><b>${streak}</b><span>semanas seguidas batendo a meta</span></div><div class="kpi"><b>${Math.round(tonn).toLocaleString(LOC)}</b><span>kg levantados nesta semana (carga × reps)</span></div><div class="kpi"><b>${LOGS.length}</b><span>registros no total (treinos e check-ins)</span></div><div class="kpi"><b>${cardioMin()}</b><span>min de cardio nesta semana (meta OMS: 150 moderados; intenso conta em dobro)</span></div></div>
- ${lastDay?`<div class="banner ok" role="status"><b>Resumo do dia:</b> musculação ${lastDay.dur||'—'} min, ${lastDay.sets} ${lastDay.sets===1?'série':'séries'}${lastDay.cpre?` · cardio antes ${lastDay.cpre.min} min (${lastDay.cpre.int})`:''}${lastDay.cpos?` · cardio depois ${lastDay.cpos.min} min (${lastDay.cpos.int})`:''}${lastDay.kcal?` · ≈ ${lastDay.kcal} kcal no cardio`:''}. ${lastDay.cpre&&preEffect(lastDay.cpre)&&preEffect(lastDay.cpre).lvl==='alto'?'Dica: na próxima, faça o cardio depois para render mais na musculação.':lastDay.cpos?'Boa ordem: musculação primeiro, cardio depois.':''}<div style="margin-top:8px"><button class="btn sm" data-a="dayok">Ok</button></div></div>`:''}
+ ${lastDay?`<div class="banner ok" role="status"><b>Resumo do dia:</b> musculação ${lastDay.dur||'—'} min, ${lastDay.sets} ${lastDay.sets===1?'série':'séries'}${lastDay.cpre?` · cardio antes ${lastDay.cpre.min} min (${lastDay.cpre.int})`:''}${lastDay.cpos?` · cardio depois ${lastDay.cpos.min} min (${lastDay.cpos.int})`:''}${lastDay.kcal?` · ≈ ${lastDay.kcal} kcal no cardio`:''}. ${lastDay.cpre&&preEffect(lastDay.cpre)&&preEffect(lastDay.cpre).lvl==='alto'?'Dica: na próxima, faça o cardio depois para render mais na musculação.':lastDay.cpos?'Boa ordem: musculação primeiro, cardio depois.':''}<div class="row" style="margin-top:8px"><button class="btn sm pri" data-a="stgo" data-s="pos">🧘 Alongar agora (~${stMin('pos')} min)</button><button class="btn sm" data-a="dayok">Ok</button></div></div>`:''}
  ${lastPRs&&lastPRs.length?`<div class="banner ok prb"><b>${lastPRs.length===1?'Novo recorde pessoal!':lastPRs.length+' novos recordes pessoais!'}</b><ul style="margin:6px 0 0;padding-left:18px">${lastPRs.map(r=>`<li>${esc(vname(r.v))}: ${prTxt(r)}</li>`).join('')}</ul><button class="btn sm" data-a="prok" style="margin-top:8px">Boa!</button></div>`:''}
  <div class="grid2"><div>
   ${summaryHTML()}
@@ -1259,13 +1290,14 @@ function vProgresso(){const g=G[S.perfil.obj],wk=weeksBack(12),cnt=wk.map(([a,b]
   ${sorted.length?`<ul class="hist">${sorted.slice(0,30).map(l=>EDIT&&EDIT.id===l.id?editHTML(l):`<li><div><b>${fmtD(l.date)} · ${esc(logLabel(l))}${l.cardio?' · '+esc(cardioTxt(l)):''}${l.cpre||l.cpos?' · cardio '+[l.cpre?l.cpre.min+' min antes':'',l.cpos?l.cpos.min+' min depois':''].filter(Boolean).join(', '):''}</b>${l.checkin?' <span class="tag">check-in</span>':''}<div class="small muted">${esc(l.gym||'')}${l.dur?' · '+l.dur+' min':''}${l.rpe?' · esforço '+l.rpe:''}${l.ex.length?(n=>' · '+n+(n===1?' série':' séries'))(l.ex.reduce((a,e)=>a+e.sets.length,0)):''}${l.nota?' · '+esc(l.nota):''}</div></div><div class="row" style="flex-wrap:nowrap;gap:6px;align-self:start"><button class="btn sm" data-a="editlog" data-id="${esc(l.id)}" aria-label="Editar treino de ${fmtD(l.date)}">Editar</button><button class="btn sm" data-a="dellog" data-id="${esc(l.id)}" aria-label="Apagar treino de ${fmtD(l.date)}">${pendingDel===l.id?'Confirmar':'Apagar'}</button></div></li>`).join('')}</ul>`:'<p class="small muted">Nenhum treino ainda.</p>'}
  </div></aside></div>`}
 
-function vEx(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Trocou de academia? Troque o aparelho, não o treino</h2>
+function vEx(){return `${exTabs('ex')}<h2 style="font-size:clamp(30px,4.5vw,42px)">Trocou de academia? Troque o aparelho, não o treino</h2>
  <p class="muted" style="margin:6px 0 18px;max-width:70ch">Cada exercício do plano é um <b>padrão de movimento</b>. Na Smart Fit não tem o hack? Na Gaviões o leg press está ocupado? Escolha outra variação do mesmo grupo no seletor do cartão: o estímulo para o músculo é equivalente. O posicionamento ACSM 2026 não encontrou diferença consistente entre máquinas e pesos livres no resultado médio.</p>
  <div class="lib">${Object.entries(EX).map(([k,e])=>`<div class="panel"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start"><div><h3>${esc(e.n)}</h3><p class="meta">${Object.entries(e.m).map(([m,f])=>M[m]+(f<1?' (auxiliar)':'')).join(', ')} · ${e.c?'composto':'isolado'}</p><p class="small" style="margin:8px 0 0">${esc(e.cue)}</p></div><div class="figwrap">${figSVG(k,110)}${vidLink(e.v[0][0])}</div></div><ul>${e.v.map(v=>`<li><span>${esc(v[0])}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="tag">${v[1]}</span><a class="vlink" href="${vidURL(v[0])}" target="_blank" rel="noopener" aria-label="Ver vídeo de ${esc(v[0])}">▶</a></span></li>`).join('')}</ul></div>`).join('')}</div>`}
 
 function vSci(){return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Por que o plano é assim</h2>
  <p class="muted" style="margin:6px 0 18px;max-width:70ch">As regras do app vêm de posicionamentos oficiais, meta-análises e de pesquisadores com longa produção na área. Os números são faixas médias: ajuste pelo seu corpo, e o RIR é o seu termômetro.</p>
  <div class="sci">
+ <div class="panel"><h3>Alongamento e mobilidade</h3><p>O ACSM recomenda alongar 2–3 dias por semana (todo dia é melhor), segurando 10–30 s até uma tensão leve e somando ~60 s por músculo. Antes do treino, o dinâmico é a melhor escolha: estático curto quase não afeta a força, mas segurar muito tempo pode reduzir o desempenho (Behm e colegas, 2016). Para ganhar amplitude, conta a constância, cerca de 5 min por semana por músculo (Thomas, 2018), e a musculação em amplitude completa rende tanto quanto alongar (Afonso, 2021). <a href="#alongamento">Ver sessões de alongamento</a>.</p></div>
  <div class="panel"><h3>Voltando após 3 meses</h3><p>Estudos de destreino e retreino mostram que força e massa caem na pausa, mas voltam rápido: em um estudo finlandês, cerca de 5 semanas de retreino bastaram para recuperar o nível anterior; um ensaio randomizado de 2024 concluiu que pausas curtas não devem preocupar quem treina a vida toda. O que se readapta mais devagar são tendões e articulações, por isso 2–4 semanas com volume de 50% subindo e RIR alto.</p></div>
  <div class="panel"><h3>Volume: séries por músculo</h3><p>Schoenfeld, Ogborn e Krieger (2017) mostraram relação dose-resposta: mais séries semanais, mais hipertrofia. Pelland e colaboradores (2024) confirmaram, com retornos decrescentes, e viram que a força responde menos ao volume e mais à frequência e à carga. Daí a faixa de 10–20 séries para hipertrofia e menos volume para força.</p></div>
  <div class="panel"><h3>Menos exercícios, mesmo resultado</h3><p>O que conta para o músculo é o total de séries efetivas na semana, não quantos exercícios diferentes aparecem na ficha. Iversen e colaboradores (2021) mostraram que um treino enxuto, com poucos exercícios multiarticulares e pelo menos ~4 séries semanais por músculo, já traz ganhos de força e massa. Por isso, ao remover um exercício, o app passa as séries dele para os que trabalham o mesmo músculo (até 2 a mais por exercício e 5 no total) e só avisa quando um músculo cai abaixo desse mínimo. Ao adicionar, sugere os músculos abaixo da faixa do seu objetivo e coloca os compostos antes dos isolados, porque exercícios multiarticulares feitos primeiro rendem mais repetições (Simão et al., 2012).</p></div>
@@ -1862,7 +1894,7 @@ function badgeStats(){const meta=Math.max(1,Math.min(7,+S.perfil.dias||3)),wk={}
  let nsplit=0;try{nsplit=split().length}catch(e){}const divisao=nsplit>1&&Object.values(sids).some(x=>x.size>=nsplit);
  const ds=[...dates].sort();let volta=false;for(let i=1;i<ds.length;i++)if((new Date(ds[i])-new Date(ds[i-1]))/DAY>=21){volta=true;break}
  let prs=0;const bst={};[...LOGS].filter(l=>l&&l.date).sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id))).forEach(l=>(l.ex||[]).forEach(e=>{if(!e.sets||!e.sets.length||!e.v)return;let sc;try{sc=prScore(e)}catch(x){return}if(!sc||!sc.val)return;const o=bst[e.v];if(o&&o.kind===sc.kind&&sc.val>o.val*1.001)prs++;if(!o||(o.kind===sc.kind&&sc.val>o.val))bst[e.v]={kind:sc.kind,val:sc.val}}));
- return {n:LOGS.length,meta,hit,best,sets,horas:Math.floor(min/60),prs,cardio,divisao,volta}}
+ return {n:LOGS.length,meta,hit,best,sets,horas:Math.floor(min/60),prs,cardio,divisao,volta,along:(S.along||[]).length}}
 /** Catálogo de insígnias: [id, ícone, nome, como ganhar, progresso (atual, meta)]. */
 const BCAT=[['Primeiros passos',[
  ['primeiro','🎯','Primeiro treino','Registre seu primeiro treino.',s=>[s.n,1]],
@@ -1889,19 +1921,20 @@ const BCAT=[['Primeiros passos',[
  ['pr50','👑','50 recordes','Bata 50 recordes pessoais.',s=>[s.prs,50]]]],
  ['Hábitos',[
  ['cardio10','🏃','Cardio em dia','Registre cardio antes ou depois da musculação em 10 treinos.',s=>[s.cardio,10]],
- ['volta','🔁','De volta ao jogo','Volte a treinar depois de 3 semanas ou mais parado.',s=>[s.volta?1:0,1]]]]];
+ ['volta','🔁','De volta ao jogo','Volte a treinar depois de 3 semanas ou mais parado.',s=>[s.volta?1:0,1]],
+ ['along10','🧘','Corpo flexível','Complete 10 sessões de alongamento.',s=>[s.along,10]]]]];
 const BADGES=BCAT.flatMap(([c,l])=>l.map(([id,ic,nome,desc,pr])=>({id,ic,nome,desc,pr,cat:c})));
 let BMEMO='',BPOP=null;
 /** Confere se o usuário ganhou insígnias novas (nunca tira uma já ganha) e prepara o aviso. */
 function checkBadges(){if(STANDALONE&&!(acct.user&&acct.synced&&acct.last))return;
- const k=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+S.perfil.dias+'|'+(S.badges?Object.keys(S.badges).length:'-');if(k===BMEMO)return;BMEMO=k;
+ const k=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+(S.along||[]).length+'|'+S.perfil.dias+'|'+(S.badges?Object.keys(S.badges).length:'-');if(k===BMEMO)return;BMEMO=k;
  let st;try{st=badgeStats()}catch(e){return}const got=BADGES.filter(b=>{const [a,g]=b.pr(st);return a>=g}).map(b=>b.id),now=todayISO();
  if(!S.badges||typeof S.badges!=='object'){S.badges={};got.forEach(id=>S.badges[id]=now);if(got.length){BPOP={ids:got,first:true};saveState()}BMEMO='';return}
  const nw=got.filter(id=>!S.badges[id]);if(!nw.length)return;nw.forEach(id=>S.badges[id]=now);BPOP={ids:[...(BPOP?BPOP.ids:[]),...nw].filter((x,i,a)=>a.indexOf(x)===i),first:!!(BPOP&&BPOP.first)};BMEMO='';saveState()}
 /** Aviso de insígnia conquistada (aparece no topo de qualquer página e explica onde ver). */
 function badgePopHTML(){if(!BPOP||!BPOP.ids.length)return'';const L=BPOP.ids.map(id=>BADGES.find(b=>b.id===id)).filter(Boolean);if(!L.length)return'';
  const t=BPOP.first?(L.length===1?'Você já tem 1 insígnia!':`Você já tem ${L.length} insígnias!`):(L.length===1?'Nova insígnia conquistada!':`${L.length} novas insígnias conquistadas!`);
- return `<div class="bpop" role="status" aria-live="polite" id="bpop"><b style="font-size:18px"><span class="bpi" aria-hidden="true">${L[0].ic}</span>${t}</b><ul>${L.slice(0,6).map(b=>`<li><b>${b.nome}</b> — ${b.desc}</li>`).join('')}${L.length>6?`<li>e mais ${L.length-6}</li>`:''}</ul><p class="small" style="margin:0 0 10px">Suas insígnias ficam em <b>Configurações → Minhas insígnias</b> (toque no seu nome, no topo). Só você vê; as que faltam aparecem bloqueadas, com o quanto falta.</p><button class="btn pri sm" data-a="bpopver">Ver minhas insígnias</button> <button class="btn sm" data-a="bpopok">Fechar</button></div>`}
+ return `<div class="bpop" role="status" aria-live="polite" id="bpop"><b style="font-size:18px"><span class="bpi" aria-hidden="true" translate="no">${L[0].ic}</span>${t}</b><ul>${L.slice(0,6).map(b=>`<li><b>${b.nome}</b> — ${b.desc}</li>`).join('')}${L.length>6?`<li>e mais ${L.length-6}</li>`:''}</ul><p class="small" style="margin:0 0 10px">Suas insígnias ficam em <b>Configurações → Minhas insígnias</b> (toque no seu nome, no topo). Só você vê; as que faltam aparecem bloqueadas, com o quanto falta.</p><button class="btn pri sm" data-a="bpopver">Ver minhas insígnias</button> <button class="btn sm" data-a="bpopok">Fechar</button></div>`}
 /** Painel "Minhas insígnias": conquistadas coloridas com a data, as outras bloqueadas com barra de progresso. */
 function badgesHTML(){let st=null;try{st=badgeStats()}catch(e){}const mine=S.badges||{},n=BADGES.filter(b=>mine[b.id]).length;
  const card=b=>{const on=!!mine[b.id];const [a,g]=st?b.pr(st):[0,1],pc=Math.max(0,Math.min(100,Math.round(100*a/g)));
@@ -1932,6 +1965,100 @@ function vRanking(){const h='<h2 style="font-size:clamp(30px,4.5vw,42px)">🏆 R
  <div class="contagrid"><div class="panel">${tabs}${me}${list}</div>
  <div class="panel"><h2>Como funciona</h2><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 0"><li>Conta <b>1 ponto por dia</b> com treino registrado no app (musculação ou cardio). Vários treinos no mesmo dia contam 1.</li><li>No empate, fica na frente quem registrou mais treinos no mês.</li><li>O ranking zera no dia 1 de cada mês; o mês passado continua visível.</li><li>Aparece só o seu primeiro nome e a inicial do sobrenome. Suas insígnias, treinos e dados não aparecem.</li><li>Administradores e colaboradores não entram no ranking.</li><li>Compare-se com você mesmo também: suas conquistas ficam em <a href="#conta">Configurações → Minhas insígnias</a>.</li></ul>
  ${staff?'':`<label class="small gfull" style="margin-top:12px"><input type="checkbox" data-a="rankoff" ${S.rankOff?'':'checked'}> Participar do ranking (mostrar meu nome)</label>`}</div></div>`}
+// ---------- Alongamento e mobilidade: ACSM (Garber 2011), Behm 2016, Thomas 2018, Afonso 2021, Cochrane 2011 ----------
+/** Catálogo: n = nome, m = músculos, t = din (dinâmico, aquecimento) ou est (estático), l = lados (2 = um de cada vez), cue = como fazer. */
+const STX={
+ d_braco:{n:'Círculos de braço',m:['om','pe'],t:'din',l:1,cue:'Braços abertos, faça círculos amplos e lentos: metade do tempo para a frente, metade para trás. Ombros longe das orelhas.'},
+ d_perna:{n:'Balanço de perna',m:['po','qu','gl'],t:'din',l:2,cue:'Apoie a mão na parede e balance a perna para a frente e para trás, aumentando a amplitude aos poucos. Tronco firme, sem arquear a lombar.'},
+ d_gato:{n:'Gato e camelo',m:['co','ab'],t:'din',l:1,cue:'Em quatro apoios, arredonde as costas olhando para o umbigo e depois afunde a coluna olhando para a frente. Movimento lento, junto com a respiração.'},
+ d_agach:{n:'Agachamento livre lento',m:['qu','gl'],t:'din',l:1,cue:'Sem carga, braços à frente. Desça devagar até onde a coluna fica neutra e suba, aumentando a profundidade a cada repetição.'},
+ d_afundo:{n:'Afundo com rotação',m:['qu','gl','ab'],t:'din',l:2,cue:'Dê um passo à frente, desça no afundo e gire o tronco para o lado da perna da frente. Volte e repita. Joelho alinhado com o pé.'},
+ d_worlds:{n:'Afundo com alcance ao teto',m:['qu','po','co'],t:'din',l:2,cue:'No afundo, apoie as mãos no chão por dentro do pé da frente. Depois leve um braço ao teto girando o tronco, volte e repita.'},
+ d_hinge:{n:'Bom-dia sem carga',m:['po','gl'],t:'din',l:1,cue:'Mãos no quadril, joelhos levemente flexionados. Leve o quadril para trás com a coluna neutra até sentir os posteriores e volte.'},
+ st_quad:{n:'Quadríceps em pé',m:['qu'],t:'est',l:2,cue:'Em pé, segure o pé atrás e aproxime o calcanhar do glúteo, joelhos juntos e quadril encaixado. Apoie a outra mão na parede se precisar.'},
+ st_post:{n:'Posteriores de coxa sentado',m:['po'],t:'est',l:1,cue:'Sentado, pernas estendidas. Incline o tronco à frente a partir do quadril, com a coluna longa, até sentir a parte de trás das coxas. Não force a lombar.'},
+ st_flex:{n:'Flexores do quadril ajoelhado',m:['qu'],t:'est',l:2,cue:'Um joelho no chão e o outro pé à frente. Contraia o glúteo da perna de trás e leve o quadril levemente à frente, sem arquear a lombar.'},
+ st_glut:{n:'Glúteo deitado (figura 4)',m:['gl'],t:'est',l:2,cue:'Deitado, cruze o tornozelo sobre o joelho oposto e puxe a coxa de baixo em direção ao peito até sentir o glúteo.'},
+ st_pant:{n:'Panturrilha na parede',m:['pa'],t:'est',l:2,cue:'Mãos na parede, uma perna atrás estendida com o calcanhar no chão. Leve o quadril à frente até sentir a panturrilha de trás.'},
+ st_borb:{n:'Adutores (borboleta)',m:['qu'],t:'est',l:1,cue:'Sentado, junte as solas dos pés e deixe os joelhos caírem para os lados. Tronco alto; incline levemente à frente para intensificar.'},
+ st_peito:{n:'Peitoral na parede',m:['pe','bi'],t:'est',l:2,cue:'Braço estendido para trás na altura do ombro, mão na parede. Gire o corpo para o lado oposto até sentir o peito e a frente do ombro.'},
+ st_dors:{n:'Dorsal no banco',m:['co'],t:'est',l:1,cue:'Ajoelhado, apoie as mãos num banco à frente e deixe o peito descer, braços estendidos acima da cabeça, até sentir as laterais das costas.'},
+ st_omb:{n:'Ombro com braço cruzado',m:['om'],t:'est',l:2,cue:'Leve um braço estendido à frente do peito e puxe-o com a outra mão pelo cotovelo. Ombro baixo, longe da orelha.'},
+ st_tri:{n:'Tríceps acima da cabeça',m:['tr'],t:'est',l:2,cue:'Leve a mão às costas por cima da cabeça e empurre o cotovelo com a outra mão até sentir a parte de trás do braço.'},
+ st_joel:{n:'Joelhos ao peito',m:['co','gl'],t:'est',l:1,cue:'Deitado de costas, abrace os joelhos e traga-os em direção ao peito, relaxando a lombar no chão.'},
+ st_crian:{n:'Postura da criança',m:['co'],t:'est',l:1,cue:'Ajoelhado, sente nos calcanhares e leve o tronco à frente com os braços estendidos no chão. Respire fundo e solte as costas.'},
+ st_rot:{n:'Rotação de tronco deitado',m:['co','gl','ab'],t:'est',l:2,cue:'Deitado, joelhos dobrados, deixe as pernas caírem para um lado mantendo os ombros no chão. Olhe para o lado oposto.'}};
+/** Sessões prontas: it = [alongamento, segundos]; "pos" monta pelos músculos do treino de hoje. */
+const STS={
+ din:{ic:'🔥',n:'Aquecimento dinâmico',q:'Antes do treino',d:'Movimentos controlados, com amplitude crescente e sem quicar. Prepara articulações e músculos sem tirar força.',it:[['d_braco',30],['d_perna',30],['d_gato',30],['d_agach',30],['d_afundo',30],['d_worlds',30],['d_hinge',30]]},
+ pos:{ic:'🧘',n:'Pós-treino de hoje',q:'Depois do treino',d:'Alongamento estático dos músculos que você treinou hoje: 30 s por lado, numa tensão leve, sem dor.'},
+ full:{ic:'🌿',n:'Corpo todo',q:'Dia de descanso',d:'Os principais grupos musculares. Na versão completa são 2 × 30 s por lado: os 60 s por músculo que o ACSM recomenda para ganhar flexibilidade.',it:[['st_quad',30],['st_post',30],['st_flex',30],['st_glut',30],['st_pant',30],['st_borb',30],['st_peito',30],['st_dors',30],['st_omb',30],['st_tri',30],['st_crian',30],['st_rot',30]]},
+ lomb:{ic:'🪑',n:'Lombar e quadril',q:'Para quem passa o dia sentado',d:'Quadril, glúteos, posteriores e coluna, as regiões que mais sentem as horas sentado.',it:[['d_gato',40],['st_flex',30],['st_glut',30],['st_post',30],['st_joel',30],['st_rot',30],['st_crian',40]]}};
+const STM={qu:['st_quad','st_flex'],po:['st_post'],gl:['st_glut'],pa:['st_pant'],pe:['st_peito'],bi:['st_peito'],co:['st_dors','st_crian'],om:['st_omb'],tr:['st_tri'],ab:['st_rot']};
+const ST={sess:null,long:false,steps:[],i:0,t:0,ph:'prep',run:false,pause:false,int:null,ac:null,done:null};
+/** Músculos do treino de hoje (registrado hoje, ou o que está em andamento). */
+function stToday(){const td=todayISO(),l=[...LOGS].reverse().find(x=>x&&x.date===td&&isMusc(x)&&x.ex&&x.ex.length),ps=l?l.ex.map(e=>e.p):(typeof draft!=='undefined'&&draft&&draft.ex?draft.ex.map(e=>e.p):[]),ms=[];
+ ps.forEach(p=>{const e=EX[p];if(e)Object.keys(e.m).forEach(m=>{if(!ms.includes(m))ms.push(m)})});return {ms,src:l?'log':ps.length?'draft':'none'}}
+/** Lista de alongamentos de uma sessão. */
+function stItems(k){if(k!=='pos')return STS[k].it;const {ms}=stToday(),ids=[];(ms.length?ms:['qu','po','gl','pe','co','om']).forEach(m=>(STM[m]||[]).forEach(id=>{if(!ids.includes(id))ids.push(id)}));return ids.slice(0,9).map(id=>[id,30])}
+/** Passos do guia: cada alongamento × lados × voltas. */
+function stSteps(k){const out=[],R=k==='full'&&ST.long?2:1;for(let r=0;r<R;r++)stItems(k).forEach(([id,sec])=>{const x=STX[id];for(let s=0;s<x.l;s++)out.push({id,side:x.l>1?s+1:0,secs:sec,r})});return out}
+const stMin=k=>{const st=stSteps(k);return Math.max(1,Math.round((st.reduce((a,x)=>a+x.secs,0)+st.length*4)/60))};
+const stWeek=()=>{const m=mondayISO();return (S.along||[]).filter(x=>x.d>=m).length};
+function stBeep(f,d){if(S.stSom===false)return;try{const c=ST.ac;if(!c)return;const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.value=.07;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+d)}catch(e){}}
+const stVib=x=>{try{navigator.vibrate&&navigator.vibrate(x)}catch(e){}};
+/** Começa uma sessão guiada. */
+function stStart(k){ST.sess=k;ST.steps=stSteps(k);ST.i=0;ST.ph='prep';ST.t=5;ST.run=true;ST.pause=false;ST.done=null;
+ try{if(!ST.ac){const AC=window.AudioContext||window.webkitAudioContext;if(AC)ST.ac=new AC()}else if(ST.ac.state==='suspended')ST.ac.resume()}catch(e){}
+ clearInterval(ST.int);ST.int=setInterval(stTick,1000);try{keepAwake(true)}catch(e){}}
+function stTick(){if(!ST.run||ST.pause)return;if(route!=='alongamento'){ST.pause=true;return}ST.t--;if(ST.t<=0)return stAdvance();const el=document.getElementById('sttime');if(el)el.textContent=ST.t;if(ST.ph==='hold'&&ST.t<=3)stBeep(660,.07)}
+function stAdvance(){if(ST.ph==='prep'){ST.ph='hold';ST.t=ST.steps[ST.i].secs;stBeep(880,.15);stVib(150)}else{ST.i++;if(ST.i>=ST.steps.length)return stDone();const a=ST.steps[ST.i],b=ST.steps[ST.i-1];ST.ph='prep';ST.t=a.id===b.id?3:5;stVib([60,60,60])}render()}
+function stGo(i){ST.i=Math.max(0,Math.min(ST.steps.length-1,i));ST.ph='prep';ST.t=3;render()}
+/** Fim da sessão: guarda a data (para a meta semanal e a insígnia). */
+function stDone(){clearInterval(ST.int);ST.run=false;try{keepAwake(false)}catch(e){}const min=stMin(ST.sess);S.along=[...(S.along||[]),{d:todayISO(),s:ST.sess,min}].slice(-300);ST.done={s:ST.sess,min};stBeep(990,.25);stVib([100,80,100]);saveState();render()}
+function stStop(){clearInterval(ST.int);ST.run=false;ST.pause=false;try{keepAwake(false)}catch(e){}render()}
+/** Abas do topo da página Exercícios: musculação e alongamento. */
+const exTabs=cur=>`<nav class="rktab" aria-label="Tipo de exercício"><a class="btn sm${cur==='ex'?' on':''}" href="#exercicios" ${cur==='ex'?'aria-current="page"':''} style="text-decoration:none;display:inline-flex;align-items:center">🏋️ Musculação</a><a class="btn sm${cur==='al'?' on':''}" href="#alongamento" ${cur==='al'?'aria-current="page"':''} style="text-decoration:none;display:inline-flex;align-items:center">🧘 Alongamento</a></nav>`;
+/** Guia da sessão em andamento: figura, nome, lado, cronômetro e controles. */
+function stPlayer(){const st=ST.steps[ST.i],x=STX[st.id],n=ST.steps.length,pc=Math.round(100*ST.i/n),hold=ST.ph==='hold',din=x.t==='din';
+ const nxt=ST.steps[ST.i+1];
+ return `<div class="panel stplay"><p class="small muted" style="margin:0"><span>${STS[ST.sess].ic} ${STS[ST.sess].n}</span> · <span>${ST.i+1} de ${n}</span>${ST.long&&ST.sess==='full'?` · <span>volta ${st.r+1} de 2</span>`:''}</p>
+ <div class="stbar" role="progressbar" aria-label="Progresso da sessão" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div>
+ <div class="stmain"><div class="stfig">${figSVG(st.id,170)}</div><div>
+ <h3 style="margin:0">${x.n}</h3>${st.side?`<p class="stside">${st.side===1?'Lado direito':'Lado esquerdo'}</p>`:''}
+ <p class="stph">${!hold?(ST.i&&ST.steps[ST.i-1].id===st.id?'Troque de lado':'Prepare-se'):din?'Faça o movimento':'Segure, respirando devagar'}</p>
+ <div class="sttime${hold?' on':''}" aria-hidden="true"><span id="sttime">${ST.t}</span><small>s</small></div>
+ <p class="sr-only" role="status"><span>${x.n}</span> <span>${st.side?(st.side===1?'Lado direito':'Lado esquerdo'):''}</span> <span>${hold?(din?'Faça o movimento por '+st.secs+' segundos':'Segure por '+st.secs+' segundos'):'Prepare-se'}</span></p>
+<div class="row stctl"><button class="btn sm" data-a="stprev" ${ST.i?'':'disabled'}>⏮ Anterior</button><button class="btn sm pri" data-a="stpause">${ST.pause?'▶ Continuar':'⏸ Pausar'}</button><button class="btn sm" data-a="stnext">⏭ Próximo</button><button class="btn sm" data-a="ststop">Encerrar</button></div>
+ <p class="small" style="margin:8px 0 0">${x.cue}</p>${nxt?`<p class="small muted" style="margin:8px 0 0"><span>Depois:</span> <span>${STX[nxt.id].n}</span>${nxt.side===2&&nxt.id===st.id?' <span>(outro lado)</span>':''}</p>`:''}</div></div>
+
+ <label class="small gfull" style="margin-top:10px"><input type="checkbox" data-a="stsom" ${S.stSom===false?'':'checked'}> Som nas trocas (o celular também vibra)</label></div>`}
+/** Página de alongamento: sessões guiadas, regras baseadas em estudos e a biblioteca de alongamentos. */
+function vAlong(){if(ST.run)return `<h2 style="font-size:clamp(24px,4vw,34px);margin-bottom:12px">🧘 Alongamento</h2>`+stPlayer();const h=`<h2 style="font-size:clamp(30px,4.5vw,42px)">🧘 Alongamento e mobilidade</h2><p class="muted" style="margin:6px 0 16px;max-width:70ch">Sessões guiadas com cronômetro, montadas a partir das recomendações do ACSM e de revisões científicas recentes. Escolha o momento e siga a tela.</p>${exTabs('al')}`;
+
+ const wk=stWeek(),td=stToday();
+ const done=ST.done?`<div class="banner ok" role="status"><b>Sessão concluída!</b> <span>${STS[ST.done.s].n}</span> · <span>cerca de ${ST.done.min} min.</span> <span>Esta semana: ${wk} ${wk===1?'sessão':'sessões'} (meta: 2 a 3 dias, ACSM).</span><div style="margin-top:8px"><button class="btn sm" data-a="stok">Ok</button></div></div>`:'';
+ const card=k=>{const x=STS[k],it=stItems(k);return `<div class="panel stcard"><p class="small muted" style="margin:0">${x.q} · ~${stMin(k)} min</p><h3 style="margin:4px 0 6px">${x.ic} ${x.n}</h3><p class="small" style="margin:0 0 8px">${x.d}</p>
+  ${k==='pos'?`<p class="small muted" style="margin:0 0 8px">${td.src==='none'?'Você ainda não treinou hoje: a sessão usa os grupos principais.':'<span>Montado pelos músculos do treino de hoje:</span> '+td.ms.map(m=>`<span>${M[m]}</span>`).join(', ')}</p>`:''}
+  ${k==='full'?`<div class="rktab" role="group" aria-label="Duração"><button class="btn sm" data-a="stlong" data-v="0" aria-pressed="${!ST.long}">Rápida · 1 × 30 s</button><button class="btn sm" data-a="stlong" data-v="1" aria-pressed="${ST.long}">Completa · 2 × 30 s</button></div>`:''}
+  <p class="small muted" style="margin:0 0 10px">${it.map(([id])=>`<span>${STX[id].n}</span>`).join(' · ')}</p><button class="btn pri sm" data-a="stgo" data-s="${k}">Começar</button></div>`};
+ return h+done+`<p class="small" style="margin:0 0 12px"><b>Esta semana:</b> ${wk} ${wk===1?'sessão':'sessões'} de alongamento. Meta: 2 a 3 dias por semana; todo dia é ainda melhor (ACSM).</p>
+ <div class="contagrid">${['din','pos','full','lomb'].map(card).join('')}</div>
+ <div class="contagrid" style="margin-top:16px"><div class="panel"><h2>Regras de ouro</h2><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 0">
+ <li><b>Tensão leve, nunca dor.</b> Vá até sentir o músculo esticar (um desconforto leve) e pare aí.</li>
+ <li><b>Segure 15 a 30 s, respirando devagar</b>, sem quicar. Para ganhar flexibilidade, some cerca de 60 s por músculo (por exemplo, 2 × 30 s).</li>
+ <li><b>Antes do treino, prefira o dinâmico.</b> Alongamento estático curto (até ~60 s por músculo) quase não muda a força; segurar muito tempo logo antes pode reduzir um pouco o desempenho.</li>
+ <li><b>Constância vence intensidade:</b> 5 minutos ou mais por semana para cada músculo, em vários dias, é o que mais aumenta a amplitude.</li>
+ <li><b>Musculação também alonga:</b> exercícios em amplitude completa melhoram a flexibilidade tanto quanto alongar.</li>
+ <li>Alongar não tira a dor muscular do dia seguinte; ela passa com o tempo e o treino regular.</li>
+ <li>Dor aguda, formigamento, tontura ou lesão recente: pare e procure um profissional.</li></ul></div>
+ <div class="panel"><h2>De onde vêm essas regras</h2><p class="small" style="margin:6px 0 8px">Pesquisadores como <b>David Behm</b> (Memorial University, Canadá) e <b>Anthony Blazevich</b> (Edith Cowan University, Austrália) estudam há décadas os efeitos do alongamento na força e na amplitude.</p><ul class="small refs" style="padding-left:18px;line-height:1.6;margin:0">
+ <li>Garber CE et al. ACSM Position Stand: quantity and quality of exercise (flexibilidade: 2–3 dias/semana, 10–30 s, 60 s por exercício). <a href="https://pubmed.ncbi.nlm.nih.gov/21694556/">Med Sci Sports Exerc, 2011</a></li>
+ <li>Behm DG, Blazevich AJ, Kay AD, McHugh M. Acute effects of muscle stretching on physical performance, range of motion, and injury incidence. <a href="https://pubmed.ncbi.nlm.nih.gov/26642915/">Appl Physiol Nutr Metab, 2016</a></li>
+ <li>Thomas E et al. The relation between stretching typology and stretching duration: the effects on range of motion. <a href="https://pubmed.ncbi.nlm.nih.gov/29506306/">Int J Sports Med, 2018</a></li>
+ <li>Afonso J et al. Strength training versus stretching for improving range of motion: systematic review and meta-analysis. <a href="https://pubmed.ncbi.nlm.nih.gov/33917036/">Healthcare, 2021</a></li>
+ <li>Herbert RD, de Noronha M, Kamper SJ. Stretching to prevent or reduce muscle soreness after exercise. <a href="https://www.cochrane.org/evidence/CD004577_stretching-prevent-or-reduce-muscle-soreness-after-exercise">Cochrane, 2011</a></li></ul></div></div>
+ <h2 style="margin-top:22px">Todos os alongamentos</h2><div class="lib">${Object.entries(STX).map(([k,x])=>`<div class="panel"><div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start"><div><h3>${x.n}</h3><p class="meta">${x.m.map(m=>`<span>${M[m]}</span>`).join(', ')} · <span>${x.t==='din'?'dinâmico (aquecimento)':'estático'}</span>${x.l>1?' · <span>cada lado</span>':''}</p><p class="small" style="margin:8px 0 0">${x.cue}</p></div><div class="figwrap">${figSVG(k,92)}</div></div></div>`).join('')}</div>`}
 function vConta(){if(!STANDALONE||!acct.user)return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Configurações</h2><div class="panel">${STANDALONE?acctHTML():backupHTML()}</div>${badgesHTML()}`;
  return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Configurações</h2><p class="muted" style="margin:6px 0 16px">Sua conta, mensalidade, notificações, aparência e dados.</p>
  <div class="contagrid"><div class="panel">${acctHTML()}</div>
@@ -1974,7 +2101,7 @@ function vLogs(){if(!STANDALONE||!acct.user||!acct.admin)return '<h2 style="font
  <div class="panel" style="margin-top:16px"><div class="row" style="align-items:flex-end;gap:10px"><label class="f">Período<select id="logdays">${[[1,'24 horas'],[7,'7 dias'],[30,'30 dias'],[90,'90 dias'],[365,'1 ano']].map(([v,x])=>opt(v,LOG.days,x)).join('')}</select></label><label class="f">Tipo<select id="logkind">${opt('',LOG.kind,'Todos')}${opt('seguranca',LOG.kind,'Segurança')}${opt('acao',LOG.kind,'Ações')}${opt('erro',LOG.kind,'Erros')}</select></label><label class="f">Gravidade<select id="logsev">${opt('',LOG.sev,'Todas')}${opt('alta',LOG.sev,'Alta')}${opt('aviso',LOG.sev,'Aviso')}${opt('info',LOG.sev,'Info')}</select></label><button class="btn sm" data-a="logreload" ${LOG.busy?'disabled':''}>Atualizar</button><button class="btn sm pri" data-a="logcsv">Baixar logs (CSV)</button></div>
  <ul class="lgl" aria-label="Registros">${d?d.items.map(x=>{const det=logDet(x.detail);return `<li class="lgi"><div class="lgh"><time datetime="${esc(x.at)}">${new Date(x.at).toLocaleString(LOC,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time>${sevTag(x.severity)}<b>${esc(logName(x.event))}</b>${x.email?`<span class="lgc">${esc(x.email)}</span>`:''}</div><div class="lgm small">Origem <code>${esc(x.ip_hash||'—')}</code>${x.method||x.path?` · <span class="lgr">${esc((x.method||'')+' '+(x.path||''))}${x.status?' · '+x.status:''}</span>`:''}</div>${!det?'':det.length<=110&&!det.includes('\n')?`<div class="lgm small">${esc(det)}</div>`:`<details class="lgd"><summary class="small">Ver detalhe</summary><pre>${esc(det)}</pre></details>`}</li>`}).join('')||'<li class="lgi">Nenhum registro no período.</li>':''}</ul>${d&&d.items.length>=300?'<p class="small muted">Mostrando os 300 mais recentes; baixe o CSV para ver todos.</p>':''}</div>
  <div class="panel" style="margin-top:16px"><details class="cue"><summary>Apagar logs antigos</summary><p class="small" style="margin:8px 0">Só registros com mais de <b>${d?d.meta.keepDays:90} dias</b> podem ser apagados; os recentes ficam guardados para investigação. ${d?`Hoje há <b>${d.meta.old}</b> registro(s) antigo(s) de um total de ${d.meta.total}.`:''} Baixe o CSV antes, se quiser guardar uma cópia. Para confirmar, digite a sua senha de admin.</p><div class="row" style="align-items:flex-end"><label class="f" style="flex:1;max-width:280px">Senha de admin<input id="logpw" type="password" autocomplete="current-password"></label><button class="btn sm" style="border-color:var(--red);color:var(--red)" data-a="logpurge" ${LOG.busy||!(d&&d.meta.old)?'disabled':''}>Apagar logs com mais de ${d?d.meta.keepDays:90} dias</button></div>${LOG.pmsg?`<p class="small" role="status" style="margin:8px 0 0">${esc(LOG.pmsg)}</p>`:''}</details></div>`}
-const VIEWS={ranking:vRanking,logs:vLogs,indique:vIndique,conta:vConta,nutricao:vNutri,faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pContato,admin:vAdmin,corpo:vCorpo,hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
+const VIEWS={alongamento:vAlong,ranking:vRanking,logs:vLogs,indique:vIndique,conta:vConta,nutricao:vNutri,faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pContato,admin:vAdmin,corpo:vCorpo,hoje:vHoje,plano:vPlano,progresso:vProgresso,exercicios:vEx,ciencia:vSci};
 let rendering=false;
 function render(){if(rendering){setTimeout(render,0);return}rendering=true;try{renderNow()}finally{rendering=false}}
 function renderNow(){if(STANDALONE&&MOVE.to&&(MOVE.ask||MOVE.go)){const sp=$('#splash'),ld=$('#landing');document.body.classList.add('gated');sp.hidden=true;ld.hidden=false;ld.innerHTML=moveHTML();return}if(STANDALONE){const sp=$('#splash'),ld=$('#landing');if(!acct.ready){document.body.classList.add('gated');sp.hidden=false;ld.hidden=true;return}sp.hidden=true;if(!gateOpen()){document.body.classList.add('gated');document.body.classList.remove('dk');document.documentElement.style.setProperty('--acc','#d9312b');document.documentElement.style.setProperty('--acct','#d9312b');ld.hidden=false;const ph=location.hash.slice(1);ld.innerHTML=PAGEV[ph]?pageShell(ph):vLanding();return}if(acct.user&&acct.access&&!acct.access.has&&!PAGEV[location.hash.slice(1)]){document.body.classList.add('gated');sp.hidden=true;ld.hidden=false;ld.innerHTML=vPay();return}if(needsOnb()&&!PAGEV[location.hash.slice(1)]){document.body.classList.add('gated');if(acct.user&&!acct.synced&&!onbForce){try{document.activeElement&&document.activeElement.blur()}catch(e){}sp.hidden=false;ld.hidden=true;return}sp.hidden=true;ld.hidden=false;ld.innerHTML=vOnb();return}document.body.classList.remove('gated');ld.hidden=true;ld.innerHTML=''}
@@ -1982,7 +2109,7 @@ function renderNow(){if(STANDALONE&&MOVE.to&&(MOVE.ask||MOVE.go)){const sp=$('#s
  $('#sub').innerHTML=`<span class="plate"></span>${esc(g.n)} · ${S.perfil.dias}× por semana · ${esc(weekInfo(curWeek()).label)}`;
  const wasOpen=!!document.querySelector('.acct[open]');$('#status').innerHTML=STANDALONE?(acct.user?`<details class="acct" ${wasOpen?'open':''}><summary><span class="sr-only">Menu da conta: </span><span class="av" aria-hidden="true">${esc((acct.user.name||acct.user.email||'?').trim().charAt(0).toUpperCase())}</span><span class="em">${esc(acct.user.name||acct.user.email)}</span><span class="dotst ${acct.msg?'warn':''}" title="${acct.msg?'Sincronização pendente':'Sincronizado'}"></span></summary><div class="menu"><p><b>${esc(acct.user.name||'Minha conta')}</b><br><span class="small muted">${esc(acct.user.email||'')}</span></p><p class="small ${acct.msg?'':'muted'}">${acct.busy?'Sincronizando…':acct.msg?esc(acct.msg):acct.last?'Sincronizado às '+new Date(acct.last).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}):'Conectado'}</p>${acct.access&&acct.access.kind==='pago'&&acct.access.expires?`<p class="small muted" style="margin:0">Mensalidade ativa até ${fdate(acct.access.expires)}</p>`:acct.access&&acct.access.kind==='teste'&&acct.access.expires?`<p class="small muted" style="margin:0">Teste grátis até ${fdate(acct.access.expires)}</p>`:acct.access&&acct.access.kind==='cortesia'?'<p class="small muted" style="margin:0">Acesso de cortesia</p>':''}<button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button>${!IS_APP&&acct.access&&acct.access.paywall?`<a class="btn sm refcta" href="#indique" style="text-decoration:none;display:flex">🎁 Indique e ganhe 30 dias</a>`:''}<a class="btn sm" href="#conta" style="text-decoration:none;display:flex">⚙️ Configurações</a><button class="btn sm" data-a="theme">${getTheme()==='dark'?'Usar tema claro':'Usar tema escuro'}</button>${acct.colab?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel da equipe</a>`:''}${acct.admin?`<a class="btn sm" href="#logs" style="text-decoration:none;display:flex">🛡️ Logs</a>`:''}${acct.admin?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel admin</a>`:''}<button class="btn sm" data-a="logout">Sair</button></div></details>`:`<a class="btn sm pri" href="#progresso" style="text-decoration:none;display:inline-flex;align-items:center">Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
  {const st=$('#status');if(st&&!st.querySelector(':scope>.lang'))st.insertAdjacentHTML('afterbegin',langPick())}
- document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+route));
+ document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+(route==='alongamento'?'exercicios':route)));
  if(!STANDALONE&&needsOnb()){$('#view').innerHTML=vOnb();return}
  checkBadges();$('#view').innerHTML=badgePopHTML()+VIEWS[route]();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
 // adia o redesenho só se a pessoa estiver digitando num campo visível (não perde o que está digitando)
@@ -2106,6 +2233,14 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='admgyms'){const l=(ADM.gyms||[]).filter(x=>x.n.trim());adminAct({action:'gyms',gyms:l}).then(()=>{ADM.gyms=null;if(ADM.data&&ADM.data.gyms)PUB.gyms=ADM.data.gyms;render()})}
  else if(a==='admtestmail'){ADM.mailMsg='Enviando…';render();api('POST',{action:'testemail'},'/api/admin').then(r=>{ADM.mailMsg='Enviado para '+(r.to||'o seu e-mail')+'. Confira a caixa de entrada (e o spam).'},()=>{ADM.mailMsg='Não foi possível enviar. Confira a chave do Resend na Vercel.'}).finally(render)}
  else if(a==='admnotify'){const cur={cadastro:true,pagamento:true,...((ADM.data&&ADM.data.adminNotify)||{})};cur[b.dataset.k]=b.checked;adminAct({action:'notify',...cur})}
+ else if(a==='stgo'){stStart(b.dataset.s);if(location.hash!=='#alongamento')location.hash='#alongamento';else render();window.scrollTo(0,0)}
+ else if(a==='stpause'){ST.pause=!ST.pause;render()}
+ else if(a==='stnext'){if(ST.i>=ST.steps.length-1)stDone();else stGo(ST.i+1)}
+ else if(a==='stprev'){stGo(ST.i-1)}
+ else if(a==='ststop'){stStop()}
+ else if(a==='stok'){ST.done=null;render()}
+ else if(a==='stlong'){ST.long=b.dataset.v==='1';render()}
+ else if(a==='stsom'){S.stSom=b.checked;saveState()}
  else if(a==='bpopok'){BPOP=null;render()}
  else if(a==='bpopver'){BPOP=null;if(location.hash==='#conta')render();else location.hash='#conta';setTimeout(()=>{const el=document.getElementById('insignias');if(el)el.scrollIntoView({block:'start'})},60)}
  else if(a==='rkm'){RANK.m=b.dataset.m;RANK.d=null;RANK.err='';loadRank();render()}
