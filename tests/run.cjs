@@ -287,7 +287,9 @@ async function page(b, opts = {}) {
       ok(!(await q.$('#bpop')), 'o aviso aparece uma vez só');
       const ax2 = await axeScan(q); ok(ax2.length === 0, 'insígnias acessíveis (axe) ' + ax2.join(' | '));
       const a = await page(b); await user(a); await a.goto(M + '#ranking'); await a.waitForSelector('.rkl', { timeout: 8000 });
-      ok((await a.textContent('#view')).includes('não entra no ranking') && !(await a.$('[data-a=rankoff]')), 'admin vê o ranking, mas não participa');
+      ok(!(await a.textContent('#view')).includes('não entra no ranking') && !!(await a.$('[data-a=rankoff]:checked')), 'admin também disputa o ranking (e pode desligar)');
+      const c = await page(b); await user(c, { email: 'colab@teste.com', id: 'id-colab', name: 'Col' }); await c.goto(M + '#ranking'); await c.waitForSelector('.rkl', { timeout: 8000 });
+      ok((await c.textContent('#view')).includes('não entra no ranking') && !(await c.$('[data-a=rankoff]')), 'colaborador vê o ranking, mas não participa');
       ok(q.errs.length === 0 && a.errs.length === 0, 'sem erros de JavaScript ' + q.errs.concat(a.errs).join(' | ')); }
 
     console.log('Assinatura no cartão, indique um amigo e lembrete de treino');

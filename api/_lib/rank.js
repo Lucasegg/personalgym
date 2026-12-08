@@ -1,5 +1,5 @@
 // Ranking mensal: quem mais treinou no mês (dias com treino registrado).
-// Admin e colaboradores ficam de fora; quem desligou "Participar do ranking" também. Só leitura: não altera dados.
+// Colaboradores ficam de fora (o admin participa, a pedido dos usuários); quem desligou "Participar do ranking" também. Só leitura: não altera dados.
 // Servido por GET /api/sync?rank=1 (o plano da Vercel limita o número de funções).
 import { sql, json, roleOf } from './auth.js';
 
@@ -31,7 +31,8 @@ export async function ranking(mes, uptoDay) {
     FROM d JOIN neon_auth."user" u ON u.id::text = d.user_id
     LEFT JOIN ft_state s ON s.user_id = d.user_id
     WHERE coalesce(u.banned, false) = false
-      AND NOT (string_to_array(replace(coalesce(u.role, ''), ' ', ''), ',') && ARRAY['admin', 'colab']::text[])
+      AND (string_to_array(replace(coalesce(u.role, ''), ' ', ''), ',') && ARRAY['admin']::text[]
+           OR NOT (string_to_array(replace(coalesce(u.role, ''), ' ', ''), ',') && ARRAY['colab']::text[]))
       AND coalesce(s.body->>'rankOff', 'false') <> 'true'
     ORDER BY d.dias DESC, treinos DESC, d.user_id`;
   let pos = 0, prev = null;
@@ -55,7 +56,7 @@ export async function rankResponse(req, uid) {
   const strip = x => ({ pos: x.pos, nome: x.nome, dias: x.dias, treinos: x.treinos, eu: x.uid === uid });
   return json({
     mes, prev, total: list.length, role,
-    participa: role === 'user' && !(st[0] && st[0].off === 'true'),
+    participa: role !== 'colab' && !(st[0] && st[0].off === 'true'),
     top: list.slice(0, TOP).map(strip),
     eu: me ? strip(me) : null,
   });

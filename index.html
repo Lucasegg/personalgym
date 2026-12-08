@@ -490,7 +490,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=lang]');
 document.documentElement.lang=LANGS.find(l=>l[0]===LANG)[2];
 let i18nCollect='';try{i18nCollect=localStorage.getItem('gg-i18n-collect')||''}catch(e){} // '1' = coleta tudo (dicionário vazio); '2' = usa o dicionário e anota o que falta
 if(LANG!=='pt'){document.documentElement.classList.add('i18n-wait');const go=d=>{if(I18N.D)return;I18N.D=d||{};if(i18nCollect){I18N.miss=new Set();window.__i18n=I18N}const run=()=>{i18nStart();document.documentElement.classList.remove('i18n-wait')};document.body?run():addEventListener('DOMContentLoaded',run)};
- if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=03b39416c7',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
+ if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=55e7322648',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
 
 const DAY=864e5;
 const M={pe:'Peito',co:'Costas',om:'Ombros',bi:'Bíceps',tr:'Tríceps',qu:'Quadríceps',po:'Posteriores',gl:'Glúteos',pa:'Panturrilhas',ab:'Core'};
@@ -1953,8 +1953,8 @@ function vRanking(){const h='<h2 style="font-size:clamp(30px,4.5vw,42px)">🏆 R
  const d=RANK.d;if(!RANK.busy&&!RANK.err&&(!d||(d.prev?'prev':'cur')!==RANK.m||Date.now()-RANK.t>60000))setTimeout(loadRank,0);
  const mesTxt=d?RKMES[+d.mes.slice(5,7)-1]+' de '+d.mes.slice(0,4):'';
  const tabs=`<div class="rktab" role="group" aria-label="Mês do ranking"><button class="btn sm" data-a="rkm" data-m="cur" aria-pressed="${RANK.m==='cur'}">Este mês</button><button class="btn sm" data-a="rkm" data-m="prev" aria-pressed="${RANK.m==='prev'}">Mês passado</button></div>`;
- const role=acct.role||'user',staff=role==='admin'||role==='colab';
- let me='';if(staff)me=`<p class="rkme">Como ${role==='admin'?'administrador':'colaborador'}, você <b>não entra no ranking</b>, mas ganha insígnias normalmente em <a href="#conta">Configurações</a>.</p>`;
+ const role=acct.role||'user',staff=role==='colab';
+ let me='';if(staff)me=`<p class="rkme">Como colaborador, você <b>não entra no ranking</b>, mas ganha insígnias normalmente em <a href="#conta">Configurações</a>.</p>`;
  else if(S.rankOff)me='<p class="rkme">Você escolheu <b>não aparecer</b> no ranking.</p>';
  else if(d&&d.eu)me=`<p class="rkme">Você está em <b>${d.eu.pos}º lugar</b> de ${d.total}, com <b>${d.eu.dias} ${d.eu.dias===1?'dia':'dias'}</b> de treino ${d.prev?'no mês passado':'neste mês'}.</p>`;
  else if(d)me=`<p class="rkme">${d.prev?'Você não registrou treinos no mês passado.':'Registre um treino neste mês para entrar no ranking.'}</p>`;
@@ -1963,7 +1963,7 @@ function vRanking(){const h='<h2 style="font-size:clamp(30px,4.5vw,42px)">🏆 R
   `<ol class="rkl" aria-label="Classificação de ${mesTxt}">${d.top.map(x=>`<li class="${x.eu?'me':''}"><span class="rkpos">${x.pos<=3?`<span aria-hidden="true">${md[x.pos-1]}</span><span class="sr-only">${x.pos}º</span>`:x.pos+'º'}</span><span class="rknm"><span translate="no">${esc(x.nome)}</span>${x.eu?' (você)':''}</span><span class="rkd">${x.dias} ${x.dias===1?'dia':'dias'}</span></li>`).join('')}</ol>${d.eu&&!d.top.some(x=>x.eu)?`<ol class="rkl" start="${d.eu.pos}"><li class="me"><span class="rkpos">${d.eu.pos}º</span><span class="rknm"><span translate="no">${esc(d.eu.nome)}</span> (você)</span><span class="rkd">${d.eu.dias} ${d.eu.dias===1?'dia':'dias'}</span></li></ol>`:''}`;
  return h+`<p class="muted" style="margin:6px 0 16px">Quem mais treinou${mesTxt?' em '+mesTxt:' no mês'}. Recomeça todo dia 1.</p>
  <div class="contagrid"><div class="panel">${tabs}${me}${list}</div>
- <div class="panel"><h2>Como funciona</h2><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 0"><li>Conta <b>1 ponto por dia</b> com treino registrado no app (musculação ou cardio). Vários treinos no mesmo dia contam 1.</li><li>No empate, fica na frente quem registrou mais treinos no mês.</li><li>O ranking zera no dia 1 de cada mês; o mês passado continua visível.</li><li>Aparece só o seu primeiro nome e a inicial do sobrenome. Suas insígnias, treinos e dados não aparecem.</li><li>Administradores e colaboradores não entram no ranking.</li><li>Compare-se com você mesmo também: suas conquistas ficam em <a href="#conta">Configurações → Minhas insígnias</a>.</li></ul>
+ <div class="panel"><h2>Como funciona</h2><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 0"><li>Conta <b>1 ponto por dia</b> com treino registrado no app (musculação ou cardio). Vários treinos no mesmo dia contam 1.</li><li>No empate, fica na frente quem registrou mais treinos no mês.</li><li>O ranking zera no dia 1 de cada mês; o mês passado continua visível.</li><li>Aparece só o seu primeiro nome e a inicial do sobrenome. Suas insígnias, treinos e dados não aparecem.</li><li>Colaboradores da equipe não entram no ranking.</li><li>Compare-se com você mesmo também: suas conquistas ficam em <a href="#conta">Configurações → Minhas insígnias</a>.</li></ul>
  ${staff?'':`<label class="small gfull" style="margin-top:12px"><input type="checkbox" data-a="rankoff" ${S.rankOff?'':'checked'}> Participar do ranking (mostrar meu nome)</label>`}</div></div>`}
 // ---------- Alongamento e mobilidade: ACSM (Garber 2011), Behm 2016, Thomas 2018, Afonso 2021, Cochrane 2011 ----------
 /** Catálogo: n = nome, m = músculos, t = din (dinâmico, aquecimento) ou est (estático), l = lados (2 = um de cada vez), cue = como fazer. */
