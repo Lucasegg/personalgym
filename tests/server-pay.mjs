@@ -26,12 +26,14 @@ Object.assign(process.env, {
 delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; delete process.env.MERCADOPAGO_WEBHOOK_SECRET;
 
 // ── Mercado Pago e Resend falsos ──
+const IA = []; IA.reply = 'Olá!'; IA.status = 0;
 const MP = { pre: null, preStatus: 'pending', payments: [], puts: [], posts: [] }, EMAILS = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(typeof url === 'string' ? url : url.url), m = (init.method || 'GET').toUpperCase();
   const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json' } });
   if (u.host === 'api.resend.com') { EMAILS.push(JSON.parse(init.body)); return j({ id: 'em' + EMAILS.length }); }
+  if (u.host === 'ai-gateway.vercel.sh') { const bd = JSON.parse(init.body); IA.push({ auth: (init.headers || {}).authorization, body: bd }); return IA.status ? j({ error: 'x' }, IA.status) : j({ choices: [{ message: { content: IA.reply } }] }); }
   if (u.host !== 'api.mercadopago.com') return realFetch(url, init);
   const body = init.body ? JSON.parse(init.body) : null;
   if (m === 'POST' && u.pathname === '/preapproval') { MP.posts.push(body); MP.pre = body; return j({ id: 'pre-' + MP.posts.length, init_point: 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=pre-' + MP.posts.length }); }
@@ -48,7 +50,7 @@ const req = (path, { method = 'GET', token, body, headers = {} } = {}) => new Re
 });
 const J = async (r) => ({ status: r.status, body: await r.json().catch(() => null) });
 
-const rank = await import('../api/sync.js'), logs = await import('../api/logs.js'), admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
+const contact = await import('../api/contact.js'), rank = await import('../api/sync.js'), logs = await import('../api/logs.js'), admin = await import('../api/admin.js'), pay = await import('../api/pay.js'), ref = await import('../api/ref.js'), push = await import('../api/push.js'), cron = await import('../api/cron.js'), hook = await import('../api/mpwebhook.js'), account = await import('../api/account.js');
 const sql = neon(DB);
 await sql`SELECT public.ft_ci_reset()`;
 await sql`INSERT INTO ft_settings (key, value) VALUES ('paywall', 'true') ON CONFLICT (key) DO UPDATE SET value = 'true'`;
@@ -337,6 +339,33 @@ ok(r.body.has === false && r.body.verify === true && !r.body.kind, 'sem e-mail c
   ok(r.body.prev === false && r.body.eu && r.body.eu.pos === 1 && r.body.top.length === 1, 'mês atual: treino de hoje conta; data no futuro não conta');
   r = await J(await rank.GET(req('/api/sync?rank=1')));
   ok(r.status === 401, 'ranking exige login');
+
+  console.log('Gi: assistente de suporte com IA');
+  process.env.AI_GATEWAY_API_KEY = 'chave-teste';
+  const ia = (msgs, h = {}) => contact.POST(req('/api/contact', { method: 'POST', body: { action: 'ia', lang: 'pt', msgs }, headers: { 'x-forwarded-for': '9.9.9.9', ...h } }));
+  IA.reply = 'A mensalidade é R$ 9,99 nas 3 primeiras. [[ir:conta]]';
+  r = await J(await ia([{ r: 'u', t: 'Quanto custa?' }]));
+  const sys = IA[0] && IA[0].body.messages[0].content;
+  ok(r.status === 200 && r.body.texto === 'A mensalidade é R$ 9,99 nas 3 primeiras.' && r.body.ir === 'conta' && r.body.suporte === false, 'Gi responde e sugere a seção do app');
+  ok(IA[0].auth === 'Bearer chave-teste' && IA[0].body.model === 'anthropic/claude-haiku-5.5' && IA[0].body.messages.slice(-1)[0].content === 'Quanto custa?' && IA[0].body.max_tokens <= 600, 'chama o AI Gateway com o modelo e a pergunta');
+  ok(/R\$ 9,99\/mês nas 3 primeiras/.test(sys) && /Indique e ganhe/.test(sys) && /\[\[SUPORTE\]\]/.test(sys) && !/5511985017781/.test(sys), 'instruções com a base do site e os preços atuais (sem o telefone do suporte)');
+  IA.reply = 'Não encontrei isso no site. [[SUPORTE]] [[ir:hacker]]';
+  r = await J(await ia([{ r: 'u', t: 'Meu pagamento sumiu' }]));
+  ok(r.body.suporte === true && r.body.ir === null && !/\[\[/.test(r.body.texto), 'sem resposta, marca para encaminhar ao suporte (e ignora seção inválida)');
+  r = await J(await ia([{ r: 'a', t: 'oi' }]));
+  ok(r.status === 400, 'precisa de uma pergunta');
+  delete process.env.AI_GATEWAY_API_KEY;
+  r = await J(await ia([{ r: 'u', t: 'oi' }], { 'x-forwarded-for': '9.9.9.8' }));
+  ok(r.status === 503 && r.body.suporte === true, 'sem credencial do AI Gateway: encaminha ao suporte');
+  process.env.AI_GATEWAY_API_KEY = 'chave-teste';
+  IA.status = 402; r = await J(await ia([{ r: 'u', t: 'oi' }], { 'x-forwarded-for': '9.9.9.7' })); IA.status = 0;
+  ok(r.status === 503 && r.body.error === 'ia_off', 'erro no gateway (ex.: sem créditos): encaminha ao suporte');
+  for (let i = 0; i < 30; i++) await sql`INSERT INTO ft_auth_attempts (kind, ip_hash, ok) VALUES ('ia', (SELECT ip_hash FROM ft_auth_attempts WHERE kind = 'ia' ORDER BY created_at LIMIT 1), true)`;
+  r = await J(await ia([{ r: 'u', t: 'oi' }]));
+  ok(r.status === 429, 'limite de perguntas por hora');
+  r = await J(await contact.POST(req('/api/contact', { method: 'POST', body: { action: 'ia', msgs: [{ r: 'u', t: 'x' }] }, headers: { origin: 'https://evil.example' } })));
+  ok(r.status === 403, 'pedidos de outros sites são recusados');
+  delete process.env.AI_GATEWAY_API_KEY;
 
   console.log('Exclusão de conta com assinatura');
   await sql`INSERT INTO ft_subs (user_id, mp_preapproval_id, status, amount_cents) VALUES (${TEMP}, 'pre-del', 'ativa', 1500)`;
