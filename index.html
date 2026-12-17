@@ -276,9 +276,15 @@ html.i18n-wait body{visibility:hidden}
 .stctl{margin-top:14px;flex-wrap:wrap;gap:8px}
 @media (max-width:640px){.stmain{grid-template-columns:1fr;justify-items:center;text-align:center}.stctl .btn{flex:1 1 40%}}
 @media (prefers-reduced-motion:reduce){.stplay .stbar i{transition:none}}
-#gi .gifab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;width:56px;height:56px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer;box-shadow:0 8px 22px rgba(20,28,40,.28);transition:transform .15s}
-#gi .gifab:hover{transform:scale(1.06)}#gi .gifab .giav{width:56px;height:56px}#gi .gidot{position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#2b8a3e;border:2px solid #fff}
-#gi .gipanel{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:41;width:min(390px,calc(100vw - 24px));height:min(580px,calc(100vh - 140px));display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 48px rgba(20,28,40,.25);overflow:hidden}
+html.gi-open,html.gi-open body{overflow:hidden}
+.gibtn{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 4px;background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;min-height:40px;cursor:pointer}
+.gibtn .giav{width:30px;height:30px;flex:none}.gibtn:hover{border-color:var(--acc)}
+@media (max-width:640px){.gibtn .gibl{display:none}.gibtn{padding:4px}}
+#gi .giback{position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.45)}
+#gi .gipanel{position:fixed;top:0;right:0;bottom:0;z-index:61;width:min(420px,100vw);display:flex;flex-direction:column;background:var(--card);color:var(--ink);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(20,28,40,.25);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);animation:gin .22s ease-out}
+@keyframes gin{from{transform:translateX(24px)}to{transform:none}}
+@media (max-width:640px){#gi .gipanel{width:100vw;border-left:0}}
+@media (prefers-reduced-motion:reduce){#gi .gipanel{animation:none}}
 #gi .gihd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}#gi .gihd .giav{width:38px;height:38px;flex:none}#gi .gihd div{flex:1;min-width:0}#gi .gihd b{display:block;font-size:15px}#gi .gihd span{font-size:12.5px;color:var(--mute)}
 #gi .gix{border:0;background:none;color:var(--ink);font-size:18px;width:40px;height:40px;border-radius:10px;cursor:pointer}#gi .gix:hover{background:var(--field)}
 #gi .gilog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -289,8 +295,6 @@ html.i18n-wait body{visibility:hidden}
 #gi .gisug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#gi .gisug .btn{font-size:13px}
 #gi .giform{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}#gi .giform textarea{flex:1;resize:none;font:15px Inter,sans-serif;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--field);color:var(--ink);min-height:40px;max-height:110px}
 #gi .gift{margin:0;padding:0 12px 10px;font-size:12px;color:var(--mute)}#gi .gityp{color:var(--mute);font-style:italic}
-@media (max-width:760px){body:not(.gated) #gi .gifab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}body:not(.gated) #gi .gipanel{bottom:calc(142px + env(safe-area-inset-bottom,0px));height:min(560px,calc(100vh - 210px))}}
-@media (prefers-reduced-motion:reduce){#gi .gifab{transition:none}}
 .contagrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
 .refbox{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--card))}.refpromo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .refstrip{margin:14px 0 0;padding:10px 14px;border-radius:12px;border:1px dashed var(--red);font-size:14px;max-width:60ch}
@@ -505,7 +509,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=lang]');
 document.documentElement.lang=LANGS.find(l=>l[0]===LANG)[2];
 let i18nCollect='';try{i18nCollect=localStorage.getItem('gg-i18n-collect')||''}catch(e){} // '1' = coleta tudo (dicionário vazio); '2' = usa o dicionário e anota o que falta
 if(LANG!=='pt'){document.documentElement.classList.add('i18n-wait');const go=d=>{if(I18N.D)return;I18N.D=d||{};if(i18nCollect){I18N.miss=new Set();window.__i18n=I18N}const run=()=>{i18nStart();document.documentElement.classList.remove('i18n-wait')};document.body?run():addEventListener('DOMContentLoaded',run)};
- if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=93d60a80ac',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
+ if(i18nCollect==='1')go({});else{fetch('i18n/'+LANG+'.json?v=35ecc29ed7',{credentials:'same-origin'}).then(r=>r.ok?r.json():{}).then(go,()=>go({}));setTimeout(()=>go({}),4000)}}
 
 const DAY=864e5;
 const M={pe:'Peito',co:'Costas',om:'Ombros',bi:'Bíceps',tr:'Tríceps',qu:'Quadríceps',po:'Posteriores',gl:'Glúteos',pa:'Panturrilhas',ab:'Core'};
@@ -1514,7 +1518,7 @@ function authCard(){const msg=acct.msg?`<p class="small" style="margin:10px 0 0"
  <button class="btn lg red" type="submit" ${acct.busy?'disabled':''}>${acct.busy?'Aguarde…':su?'Criar minha conta':'Entrar'}</button></form>
  ${su?'':`<p style="margin:10px 0 0;text-align:center"><button class="btn sm" style="border:0;background:none;color:var(--red);text-decoration:underline;min-height:0" data-a="forgot">Esqueci minha senha</button></p>`}${msg}</div>`}
 function vLanding(){const demo=EX.squat;
- return `<section class="hero"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${langPick()}<button class="btn sm" data-a="goauth" data-m="login">Entrar</button><button class="btn sm red" data-a="goauth" data-m="signup">Criar conta</button></div></header>
+ return `<section class="hero"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${giBtn()}${langPick()}<button class="btn sm" data-a="goauth" data-m="login">Entrar</button><button class="btn sm red" data-a="goauth" data-m="signup">Criar conta</button></div></header>
  <div class="wrap hero-in"><div>
   <h1>Seu personal de bolso.<br><em>Em qualquer academia.</em></h1>
   <p class="lead">Plano de treino montado para o seu objetivo, com readaptação depois de uma pausa, cargas sugeridas a cada série e acompanhamento da sua evolução. Trocou de academia pelo TotalPass? O treino continua o mesmo.</p>
@@ -1607,7 +1611,7 @@ async function sendContact(){CT.name=$('#ctname').value;CT.email=$('#ctemail').v
   if(r.ok){Object.keys(CT).forEach(k=>delete CT[k]);CT.sent=true}else CT.msg=r.status===429?'Muitas mensagens em pouco tempo. Tente de novo mais tarde.':'Não foi possível enviar agora (erro '+r.status+').'}
  catch(e){CT.msg='Sem conexão. Tente de novo com internet.'}CT.busy=false;render()}
 const PAGEV={faq:pFaq,lgpd:pLgpd,termos:pTermos,privacidade:pPriv,contato:pContato};
-const pageShell=k=>`<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${langPick()}<a class="btn sm" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Início</a><button class="btn sm red" data-a="goauth" data-m="login">Entrar</button></div></header></section><div class="wrap" style="padding-block:32px 48px">${PAGEV[k]()}</div><footer class="wrap lg-foot">${footHTML()}</footer>`;
+const pageShell=k=>`<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand" href="#"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${giBtn()}${langPick()}<a class="btn sm" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Início</a><button class="btn sm red" data-a="goauth" data-m="login">Entrar</button></div></header></section><div class="wrap" style="padding-block:32px 48px">${PAGEV[k]()}</div><footer class="wrap lg-foot">${footHTML()}</footer>`;
 
 // ---------- Boas-vindas: questionário inicial (define a fase e o plano) ----------
 const ONB={sit:'',meses:3,anos:'int',obj:'',dias:3,sexo:'',sexoCalc:'',nasc:'',altura:'',det:false};
@@ -1618,7 +1622,7 @@ function onbPlan(){const o=ONB,R=o.sit==='novo'?2:o.sit==='parado'?RFROM(+o.mese
  return {R,txt:`${o.dias}× por semana (${sp}). ${R?`Começa com ${R} semanas de ${o.sit==='novo'?'adaptação inicial':'readaptação'}, `:'Sem readaptação: começa direto no bloco de evolução, '}depois 4 semanas de evolução e 1 de recuperação.`}}
 function vOnb(){const o=ONB,P=onbPlan(),ch=(k,v,t,sub)=>`<button type="button" class="goal" data-a="onb" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}"><b>${t}</b>${sub?`<span class="muted">${sub}</span>`:''}</button>`,pill=(k,v,t)=>`<button type="button" class="btn sm" data-a="onb" data-k="${k}" data-v="${v}" aria-pressed="${String(o[k])===String(v)}">${t}</button>`;
  const ready=o.sit&&o.obj;
- return `<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${langPick()}<button class="btn sm" data-a="logout">Sair</button></div></header></section>
+ return `<section class="hero" style="border-bottom:1px solid var(--line)"><header class="wrap lg-top"><a class="lg-brand"><svg aria-hidden="true"><use href="#logo"/></svg><b>Gym<span>Guia</span></b></a><div class="row">${giBtn()}${langPick()}<button class="btn sm" data-a="logout">Sair</button></div></header></section>
  <div class="wrap" style="padding-block:28px 56px;max-width:900px"><h1 style="font:700 clamp(34px,5vw,50px)/1.05 'Barlow Condensed',sans-serif;margin:0 0 8px">Vamos montar seu plano${acct.user&&acct.user.name?', '+esc(acct.user.name.split(' ')[0]):''}</h1><p class="muted" style="margin:0 0 22px">Responda em 1 minuto. Isso define se você precisa de uma fase de adaptação e como o treino começa.</p>
  <div class="panel" style="margin-bottom:14px"><h3>1. Qual é a sua situação hoje?</h3><div class="goals" style="margin-top:10px">${ch('sit','novo','Estou começando','Nunca treinei ou treinei muito pouco.')}${ch('sit','ativo','Já treino e estou ativo','Treinei nas últimas semanas: só troquei de academia ou quero um plano.')}${ch('sit','parado','Já treinei, mas estou parado','Fiquei um tempo sem treinar e vou voltar.')}</div>
   ${o.sit==='parado'?`<p style="margin:14px 0 6px;font-weight:600">Há quanto tempo está parado?</p><div class="row">${[[1,'Até 1 mês'],[2,'2 meses'],[3,'3 meses'],[5,'4 a 6 meses'],[8,'Mais de 6 meses']].map(([v,t])=>pill('meses',v,t)).join('')}</div>`:''}
@@ -2086,29 +2090,34 @@ const giWa=q=>'https://wa.me/'+GI_WA+'?text='+encodeURIComponent('Olá! Vim pelo
 /** Botões de encaminhamento ao suporte (Fale com a equipe e WhatsApp). */
 const giSup=q=>`<div class="gisup"><a class="btn sm" href="#contato" data-gi="fechar">✉️ Fale com a equipe</a><a class="btn sm giwa" href="${esc(giWa(q))}" target="_blank" rel="noopener">WhatsApp do suporte</a></div>`;
 /** Desenha o botão flutuante e a janela da conversa. */
+/** Botão "Ajuda" da Gi no topo (ao lado do idioma e do perfil): não cobre nada da tela. */
+const giBtn=()=>`<button type="button" class="gibtn" data-gi="toggle" aria-haspopup="dialog" aria-expanded="${GI.open}" aria-label="Ajuda: abrir a assistente Gi (tire dúvidas sobre o app)">${GI_AV}<span class="gibl">Ajuda</span></button>`;
 function giRender(){let el=document.getElementById('gi');if(!el){el=document.createElement('div');el.id='gi';document.body.appendChild(el)}
+ document.querySelectorAll('.gibtn').forEach(b=>b.setAttribute('aria-expanded',GI.open));document.documentElement.classList.toggle('gi-open',GI.open);
  const lastQ=[...GI.msgs].reverse().find(m=>m.r==='u');
- const fab=`<button type="button" class="gifab" data-gi="toggle" aria-expanded="${GI.open}" aria-controls="gipanel" aria-label="${GI.open?'Fechar a assistente Gi':'Abrir a assistente Gi (tire dúvidas sobre o app)'}">${GI_AV}${GI.open?'':'<span class="gidot" aria-hidden="true"></span>'}</button>`;
- if(!GI.open){el.innerHTML=fab;return}
+ if(!GI.open){el.innerHTML='';return}
  const msg=(m,i)=>`<div class="gimsg ${m.r==='u'?'eu':'ela'}">${m.r==='a'?GI_AV:''}<div class="gib"><p>${esc(m.t).replace(/\n/g,'<br>')}</p>${m.ir&&GI_ROTA[m.ir]?`<a class="btn sm" href="#${m.ir}" data-gi="fechar">Abrir ${GI_ROTA[m.ir]}</a>`:''}${m.sup?giSup((GI.msgs[i-1]&&GI.msgs[i-1].t)||''):''}</div></div>`;
- el.innerHTML=`<div class="gipanel" id="gipanel" role="dialog" aria-modal="false" aria-labelledby="gititle"><div class="gihd">${GI_AV}<div><b id="gititle">Gi · Assistente do GymGuia</b><span>Respostas com base no conteúdo do site</span></div><button type="button" class="gix" data-gi="toggle" aria-label="Fechar">✕</button></div>
+ el.innerHTML=`<div class="giback" data-gi="fechar" aria-hidden="true"></div><div class="gipanel" id="gipanel" role="dialog" aria-modal="true" aria-labelledby="gititle"><div class="gihd">${GI_AV}<div><b id="gititle">Gi · Assistente do GymGuia</b><span>Respostas com base no conteúdo do site</span></div><button type="button" class="gix" data-gi="fechar" aria-label="Fechar">✕</button></div>
  <div class="gilog" role="log" aria-live="polite">${`<div class="gimsg ela">${GI_AV}<div class="gib"><p>Oi! Eu sou a Gi, assistente do GymGuia. Posso tirar dúvidas sobre o treino, o ranking, as insígnias, pagamento e a sua conta. Se eu não souber, chamo a equipe.</p></div></div>`}${GI.msgs.map(msg).join('')}${GI.busy?`<div class="gimsg ela">${GI_AV}<div class="gib"><p class="gityp">Digitando…</p></div></div>`:''}
  ${GI.msgs.length?'':`<div class="gisug">${GI_SUG.map(s=>`<button type="button" class="btn sm" data-gi="sug">${s}</button>`).join('')}</div>`}</div>
  <form class="giform" data-gi="form"><label class="sr-only" for="giin">Sua pergunta</label><textarea id="giin" rows="1" maxlength="800" placeholder="Escreva sua dúvida…" ${GI.busy?'disabled':''}></textarea><button type="submit" class="btn pri sm" ${GI.busy?'disabled':''}>Enviar</button></form>
- <p class="gift">A Gi pode errar. Prefere falar com uma pessoa? <a href="#contato" data-gi="fechar">Fale com a equipe</a> · <a href="${esc(giWa(lastQ?lastQ.t:''))}" target="_blank" rel="noopener">WhatsApp</a></p></div>${fab}`;
+ <p class="gift">A Gi pode errar. Prefere falar com uma pessoa? <a href="#contato" data-gi="fechar">Fale com a equipe</a> · <a href="${esc(giWa(lastQ?lastQ.t:''))}" target="_blank" rel="noopener">WhatsApp</a></p></div>`;
  const lg=el.querySelector('.gilog');if(lg)lg.scrollTop=lg.scrollHeight}
 /** Envia a pergunta para o servidor e mostra a resposta (ou o encaminhamento ao suporte). */
 async function giAsk(q){q=String(q||'').trim().slice(0,800);if(!q||GI.busy)return;GI.msgs.push({r:'u',t:q});GI.busy=true;giSave();giRender();
  try{const d=await api('POST',{action:'ia',lang:LANG,msgs:GI.msgs.slice(-10).map(m=>({r:m.r,t:m.t}))},'/api/contact');GI.msgs.push({r:'a',t:d.texto||'',sup:!!d.suporte,ir:d.ir||null})}
  catch(e){const lim=/429/.test(e.detail||'');GI.msgs.push({r:'a',t:lim?'Você mandou muitas perguntas em pouco tempo. Tente de novo daqui a pouco ou fale direto com a equipe:':e.message==='net'?'Sem conexão agora. Quando a internet voltar, pergunte de novo, ou fale com a equipe:':'Não consegui responder agora. A equipe pode ajudar:',sup:true})}
  GI.busy=false;giSave();giRender();const i=document.getElementById('giin');if(i)i.focus()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-gi]');if(!b||!b.closest('#gi'))return;const a=b.dataset.gi;
- if(a==='toggle'){GI.open=!GI.open;giRender();const f=GI.open?document.getElementById('giin'):document.querySelector('.gifab');if(f)f.focus()}
+/** Fecha a Gi e devolve o foco ao botão Ajuda. */
+function giClose(foco){GI.open=false;giRender();if(foco){const v=[...document.querySelectorAll('.gibtn')].find(x=>x.offsetParent!==null);if(v)v.focus()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gi]');if(!b)return;const a=b.dataset.gi;
+ if(a==='toggle'){if(GI.open)return giClose(true);GI.open=true;giRender();const f=document.getElementById('giin');if(f)f.focus()}
  else if(a==='sug'){giAsk(b.textContent)}
- else if(a==='fechar'){GI.open=false;setTimeout(giRender,0)}});
+ else if(a==='fechar'){const link=b.tagName==='A';setTimeout(()=>giClose(!link),0)}});
 if(document.readyState==='loading')addEventListener('DOMContentLoaded',()=>{if(!document.getElementById('gi'))giRender()});else setTimeout(()=>{if(!document.getElementById('gi'))giRender()},0);
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-gi=form]');if(!f)return;e.preventDefault();const i=document.getElementById('giin');const q=i.value;i.value='';giAsk(q)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&GI.open&&document.getElementById('gi')?.contains(document.activeElement)){GI.open=false;giRender();document.querySelector('.gifab')?.focus()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&GI.open){e.preventDefault();giClose(true)}
+ else if(e.key==='Tab'&&GI.open){const f=[...document.querySelectorAll('#gipanel button:not([disabled]),#gipanel a[href],#gipanel textarea:not([disabled])')];if(f.length){const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}else if(!document.getElementById('gipanel').contains(document.activeElement)){e.preventDefault();a.focus()}}}
  else if(e.key==='Enter'&&!e.shiftKey&&e.target.id==='giin'){e.preventDefault();e.target.form.requestSubmit()}});
 function vConta(){if(!STANDALONE||!acct.user)return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Configurações</h2><div class="panel">${STANDALONE?acctHTML():backupHTML()}</div>${badgesHTML()}`;
  return `<h2 style="font-size:clamp(30px,4.5vw,42px)">Configurações</h2><p class="muted" style="margin:6px 0 16px">Sua conta, mensalidade, notificações, aparência e dados.</p>
@@ -2159,7 +2168,7 @@ function renderNow(){if(STANDALONE&&MOVE.to&&(MOVE.ask||MOVE.go)){const sp=$('#s
  const g=G[S.perfil.obj],th=accTheme();document.documentElement.style.setProperty('--acc',th.acc);document.documentElement.style.setProperty('--acct',th.acct);document.body.classList.toggle('dk',!!th.dk);applyGymFull();
  $('#sub').innerHTML=`<span class="plate"></span>${esc(g.n)} · ${S.perfil.dias}× por semana · ${esc(weekInfo(curWeek()).label)}`;
  const wasOpen=!!document.querySelector('.acct[open]');$('#status').innerHTML=STANDALONE?(acct.user?`<details class="acct" ${wasOpen?'open':''}><summary><span class="sr-only">Menu da conta: </span><span class="av" aria-hidden="true">${esc((acct.user.name||acct.user.email||'?').trim().charAt(0).toUpperCase())}</span><span class="em">${esc(acct.user.name||acct.user.email)}</span><span class="dotst ${acct.msg?'warn':''}" title="${acct.msg?'Sincronização pendente':'Sincronizado'}"></span></summary><div class="menu"><p><b>${esc(acct.user.name||'Minha conta')}</b><br><span class="small muted">${esc(acct.user.email||'')}</span></p><p class="small ${acct.msg?'':'muted'}">${acct.busy?'Sincronizando…':acct.msg?esc(acct.msg):acct.last?'Sincronizado às '+new Date(acct.last).toLocaleTimeString(LOC,{hour:'2-digit',minute:'2-digit'}):'Conectado'}</p>${acct.access&&acct.access.kind==='pago'&&acct.access.expires?`<p class="small muted" style="margin:0">Mensalidade ativa até ${fdate(acct.access.expires)}</p>`:acct.access&&acct.access.kind==='teste'&&acct.access.expires?`<p class="small muted" style="margin:0">Teste grátis até ${fdate(acct.access.expires)}</p>`:acct.access&&acct.access.kind==='cortesia'?'<p class="small muted" style="margin:0">Acesso de cortesia</p>':''}<button class="btn sm" data-a="syncnow" ${acct.busy?'disabled':''}>Sincronizar agora</button>${!IS_APP&&acct.access&&acct.access.paywall?`<a class="btn sm refcta" href="#indique" style="text-decoration:none;display:flex">🎁 Indique e ganhe 30 dias</a>`:''}<a class="btn sm" href="#conta" style="text-decoration:none;display:flex">⚙️ Configurações</a><button class="btn sm" data-a="theme">${getTheme()==='dark'?'Usar tema claro':'Usar tema escuro'}</button>${acct.colab?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel da equipe</a>`:''}${acct.admin?`<a class="btn sm" href="#logs" style="text-decoration:none;display:flex">🛡️ Logs</a>`:''}${acct.admin?`<a class="btn sm" href="#admin" style="text-decoration:none;display:flex">Painel admin</a>`:''}<button class="btn sm" data-a="logout">Sair</button></div></details>`:`<a class="btn sm pri" href="#progresso" style="text-decoration:none;display:inline-flex;align-items:center">Entrar</a>`):`<span class="pill">${mode==='nuvem'?'Salvo na sua conta':'Salvo neste navegador'}</span>`;
- {const st=$('#status');if(st&&!st.querySelector(':scope>.lang'))st.insertAdjacentHTML('afterbegin',langPick())}
+ {const st=$('#status');if(st&&!st.querySelector(':scope>.lang'))st.insertAdjacentHTML('afterbegin',giBtn()+langPick())}
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+(route==='alongamento'?'exercicios':route)));
  if(!STANDALONE&&needsOnb()){$('#view').innerHTML=vOnb();return}
  checkBadges();$('#view').innerHTML=badgePopHTML()+VIEWS[route]();if(!document.getElementById('gi'))giRender();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}

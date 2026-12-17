@@ -266,9 +266,9 @@ async function page(b, opts = {}) {
 
     console.log('Gi: assistente de suporte com IA');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
-      const q = await page(b); await q.goto(M); await q.waitForSelector('.gifab', { timeout: 8000 });
-      ok(!!(await q.$('.gifab[aria-label*="assistente Gi"]')), 'botão da Gi aparece na tela inicial (visitante)');
-      await q.click('.gifab'); await q.waitForSelector('#gipanel', { timeout: 8000 });
+      const q = await page(b); await q.goto(M); await q.waitForSelector('.gibtn', { timeout: 8000 });
+      ok(!!(await q.$('.lg-top .gibtn[aria-label*="assistente Gi"]')), 'botão Ajuda da Gi fica no topo da tela inicial (visitante)');
+      await q.click('.gibtn >> visible=true'); await q.waitForSelector('#gipanel', { timeout: 8000 });
       ok((await q.textContent('#gipanel')).includes('Eu sou a Gi') && (await q.$$('.gisug .btn')).length === 4 && await q.evaluate(() => document.activeElement && document.activeElement.id === 'giin'), 'abre a conversa com boas-vindas, sugestões e o foco no campo');
       const ax = await axeScan(q); ok(ax.length === 0, 'janela da Gi acessível (axe) ' + ax.join(' | '));
       await q.click('.gisug .btn >> nth=1'); await q.waitForSelector('.gimsg.ela >> nth=1', { timeout: 8000 }); await q.waitForFunction(() => !document.querySelector('.gityp'), null, { timeout: 8000 });
@@ -281,8 +281,10 @@ async function page(b, opts = {}) {
       ok(!(await q.evaluate(() => window.__xss)), 'mensagens mostradas como texto');
       const ax3 = await axeScan(q); ok(ax3.length === 0, 'conversa com mensagens acessível (axe) ' + ax3.join(' | '));
       await q.keyboard.press('Escape'); await q.waitForTimeout(200);
-      ok(!(await q.$('#gipanel')) && await q.evaluate(() => document.activeElement && document.activeElement.classList.contains('gifab')), 'Esc fecha e devolve o foco ao botão');
-      await q.click('.gifab'); await q.waitForSelector('#gipanel');
+      ok(!(await q.$('#gipanel')) && await q.evaluate(() => document.activeElement && document.activeElement.classList.contains('gibtn')), 'Esc fecha e devolve o foco ao botão');
+      await q.click('.gibtn >> visible=true'); await q.waitForSelector('#gipanel'); await q.mouse.click(10, 400); await q.waitForTimeout(200);
+      ok(!(await q.$('#gipanel')), 'tocar fora (no fundo escurecido) fecha a conversa');
+      await q.click('.gibtn >> visible=true'); await q.waitForSelector('#gipanel');
       ok((await q.$$('.gimsg.eu')).length === 2, 'a conversa continua ao reabrir');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); }
 
