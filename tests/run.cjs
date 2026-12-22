@@ -88,7 +88,7 @@ async function page(b, opts = {}) {
       ok((await last.$eval('.set.hd', e => e.textContent)).includes('segundos'), 'prancha registrada em segundos, carga opcional');
       const sq = (await p.$$('.ex[data-i]'))[0]; const kg = await sq.$('input[data-k=kg]'); await kg.fill('80'); await kg.dispatchEvent('input');
       await sq.$eval('.chk', e => e.click()); await p.waitForTimeout(300);
-      ok((await (await p.$$('.ex[data-i]'))[0].$eval('.plate', e => e.textContent)).includes('25 + 5'), 'calculadora de anilhas: 80 kg = 25 + 5 por lado');
+      ok((await (await p.$$('.ex[data-i]'))[0].$eval('.platehint', e => e.textContent)).includes('25 + 5'), 'calculadora de anilhas: 80 kg = 25 + 5 por lado');
       await p.click('[data-a=ciopen]'); await p.selectOption('#citipo', 'cardio'); await p.waitForTimeout(200);
       await p.selectOption('#ciint', 'intensa'); await p.click('[data-a=checkin]'); await p.waitForTimeout(300);
       await p.goto(M + '#progresso'); await p.waitForTimeout(400);
@@ -269,12 +269,28 @@ async function page(b, opts = {}) {
       await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
       const inp = q.locator('.ex input[inputmode], .ex input[type=number], .ex input').first();
       await inp.scrollIntoViewIfNeeded(); await q.evaluate(() => scrollBy(0, -120)); await inp.focus(); await q.waitForTimeout(100);
-      ok(await q.evaluate(() => document.documentElement.classList.contains('kbd') && getComputedStyle(document.querySelector('nav.tabs')).display === 'none'), 'ao digitar, o menu de baixo se esconde (não fica solto no meio da tela)');
+      ok(await q.evaluate(() => { const t = document.querySelector('nav.tabs'); return getComputedStyle(t).display !== 'none' && Math.abs(t.getBoundingClientRect().bottom - innerHeight) <= 1; }), 'ao digitar, as barras ficam paradas no lugar (não descem nem somem)');
       const y0 = await q.evaluate(() => scrollY);
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(400);
       ok(Math.abs((await q.evaluate(() => scrollY)) - y0) <= 2, 'digitar e sair do campo não rola a página (não vai para o rodapé)');
       const r = await q.evaluate(() => { const t = document.querySelector('nav.tabs').getBoundingClientRect(); return { kbd: document.documentElement.classList.contains('kbd'), bottom: Math.round(t.bottom), h: innerHeight, disp: getComputedStyle(document.querySelector('nav.tabs')).display }; });
       ok(!r.kbd && r.disp !== 'none' && Math.abs(r.bottom - r.h) <= 1, 'ao fechar o teclado, o menu volta colado no rodapé');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
+
+    console.log('Celular: barra do descanso fixa ao voltar para o app');
+    { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+      await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      await q.locator('[data-a=done]').first().click(); await q.waitForSelector('#timer:not([hidden])', { timeout: 8000 }); await q.waitForTimeout(400);
+      const pos = () => q.evaluate(() => { const t = document.querySelector('nav.tabs').getBoundingClientRect(), m = document.getElementById('timer').getBoundingClientRect(); return { tb: Math.round(t.bottom), mb: Math.round(m.bottom), tt: Math.round(t.top), h: innerHeight }; });
+      let r = await pos();
+      ok(Math.abs(r.tb - r.h) <= 1 && Math.abs(r.mb - r.tt) <= 1, 'descanso fica logo acima do menu, colado no rodapé');
+      const m0 = r.mb; await q.locator('.ex input').first().focus(); await q.waitForTimeout(600); r = await pos();
+      ok(r.mb === m0 && Math.abs(r.tb - r.h) <= 1, 'ao digitar kg/reps, a barra do descanso não sai do lugar');
+      await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(400);
+      await q.evaluate(() => { document.querySelector('nav.tabs').style.top = '300px'; document.getElementById('timer').style.top = '200px'; document.dispatchEvent(new Event('visibilitychange')); });
+      await q.waitForTimeout(1200); r = await pos();
+      ok(Math.abs(r.tb - r.h) <= 1 && Math.abs(r.mb - r.tt) <= 1, 'ao voltar para o app, as barras voltam para o lugar certo');
+      ok(!!(await q.$('.platehint')) ? await q.evaluate(() => document.querySelector('.platehint').getBoundingClientRect().width > 150) : true, 'dica de anilhas ocupa a largura do cartão');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
     console.log('Gi: assistente de suporte com IA');

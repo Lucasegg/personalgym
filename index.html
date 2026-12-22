@@ -295,7 +295,6 @@ html.gi-open,html.gi-open body{overflow:hidden}
 #gi .gisug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#gi .gisug .btn{font-size:13px}
 #gi .giform{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}#gi .giform textarea{flex:1;resize:none;font:15px Inter,sans-serif;border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--field);color:var(--ink);min-height:40px;max-height:110px}
 #gi .gift{margin:0;padding:0 12px 10px;font-size:12px;color:var(--mute)}#gi .gityp{color:var(--mute);font-style:italic}
-@media (max-width:760px){html.kbd nav.tabs{display:none!important}html.kbd .timer{bottom:env(safe-area-inset-bottom,0px)!important}}
 .contagrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
 .refbox{border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 7%,var(--card))}.refpromo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .refstrip{margin:14px 0 0;padding:10px 14px;border-radius:12px;border:1px dashed var(--red);font-size:14px;max-width:60ch}
@@ -957,7 +956,7 @@ async function connect(){
 
 // ---------- Timer de descanso ----------
 let tEnd=0,tInt=null,actx=null;
-function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;$('#timer').hidden=false;clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;$('#timer').hidden=false;setTimeout(()=>{try{placeSoon()}catch(e){}},0);clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 function tick(){const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const sr=$('#sr');if(sr)sr.textContent='Descanso terminado. Hora da próxima série.'}if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
 
 // ---------- Tema (claro padrão; escuro opcional, guardado neste aparelho) ----------
@@ -1167,7 +1166,7 @@ function exCard(e,i,s,w){const ex=EX[e.p],sl={...s.slots[i],k:s.slots[i].k,tv:is
  <p class="tgt"><b>${pr.sets} × ${pr.reps}</b> · ${tempo?'isométrico: pare 2–3 s antes de perder a postura':`pare com ~${pr.rir} ${pr.rir===1?'repetição sobrando':'repetições sobrando'} <span class="muted small">(RIR ${pr.rir})</span>`} · descanso ${tempo?'45–60 s':pr.rest[1]}</p>
  <p class="sug">${sg.txt}</p>
  ${ex.c&&!tempo&&!corpo&&i<2&&(kgRef||sg.kg)?`<p class="small warm">${rampTxt(+String(kgRef||sg.kg).replace(',','.'),ex.v[e.v][1],weekInfo(w).tipo==='r')}</p>`:''}
- ${barra&&kgRef?`<p class="small plate">${plateTxt(kgRef)}</p>`:''}
+ ${barra&&kgRef?`<p class="small platehint">${plateTxt(kgRef)}</p>`:''}
  ${tempo?`<button class="btn sm hold ${HOLD&&HOLD.i===i?'on':''}" data-a="hold" data-i="${i}">${HOLD&&HOLD.i===i?'Parar e registrar · <span id="holdt">0 s</span>':'Cronometrar série'}</button>`:''}
  <div class="sets"><div class="set hd"><span>#</span><span>${tempo||corpo?'kg extra (opcional)':'kg'}</span><span>${tempo?'segundos':'reps'}</span><span></span></div>
  ${e.sets.map((x,j)=>`<div class="set"><span class="n">${j+1}</span><input inputmode="decimal" data-k="kg" data-i="${i}" data-j="${j}" value="${esc(x.kg)}" placeholder="${tempo||corpo?'—':''}" aria-label="Carga série ${j+1}"><input inputmode="numeric" data-k="r" data-i="${i}" data-j="${j}" value="${esc(x.r)}" placeholder="${esc(pr.reps)}" aria-label="${tempo?'Segundos':'Repetições'} série ${j+1}"><button class="chk ${x.done?'on':''}" data-a="done" data-i="${i}" data-j="${j}" aria-label="Concluir série">✓</button></div>`).join('')}
@@ -2083,7 +2082,19 @@ function vAlong(){if(ST.run)return `<h2 style="font-size:clamp(24px,4vw,34px);ma
 /** Campo que abre teclado (ou o seletor do iPhone). */
 const kbField=el=>!!el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),textarea,select')&&!el.closest('#gi');
 /** Faz o navegador redesenhar as barras fixas no lugar certo, sem mexer na rolagem da página (no iPhone, rolar aqui levava ao rodapé). */
-function fixBars(){document.querySelectorAll('nav.tabs,.timer').forEach(b=>{b.style.transform='translateZ(0)';requestAnimationFrame(()=>{b.style.transform=''})})}
+/** Coloca as barras de baixo (menu e descanso) pela altura VISÍVEL da tela. No iPhone, ao voltar do segundo plano ou
+ *  fechar o teclado, a altura usada pelo "bottom:0" fica errada e as barras sobem para o meio; por cima ("top") não erra. */
+function placeBars(){const vv=window.visualViewport;if(!vv||document.documentElement.classList.contains('kbd'))return; // digitando: as barras ficam paradas onde estão
+ const base=vv.offsetTop+vv.height,tabs=document.querySelector('nav.tabs'),tm=document.getElementById('timer');
+ const tabsFix=tabs&&getComputedStyle(tabs).position==='fixed'&&getComputedStyle(tabs).display!=='none'&&matchMedia('(max-width:760px)').matches;
+ let y=base;if(tabs){if(tabsFix){tabs.style.top=Math.round(base-tabs.offsetHeight)+'px';tabs.style.bottom='auto';y=base-tabs.offsetHeight}else{tabs.style.top='';tabs.style.bottom=''}}
+ if(tm&&!tm.hidden){tm.style.top=Math.round(y-tm.offsetHeight)+'px';tm.style.bottom='auto'}}
+const placeSoon=()=>{placeBars();requestAnimationFrame(placeBars);setTimeout(placeBars,250);setTimeout(placeBars,800)};
+if(window.visualViewport){visualViewport.addEventListener('resize',placeSoon);visualViewport.addEventListener('scroll',placeBars)}
+['resize','orientationchange','pageshow','focus'].forEach(ev=>addEventListener(ev,placeSoon));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')placeSoon()});
+setInterval(()=>{const tm=document.getElementById('timer');if(tm&&!tm.hidden)placeBars()},1000);
+function fixBars(){placeSoon();document.querySelectorAll('nav.tabs,.timer').forEach(b=>{b.style.transform='translateZ(0)';requestAnimationFrame(()=>{b.style.transform=''})})}
 let kbT=null;
 document.addEventListener('focusin',e=>{if(kbField(e.target)){clearTimeout(kbT);document.documentElement.classList.add('kbd')}});
 document.addEventListener('focusout',e=>{if(!kbField(e.target))return;clearTimeout(kbT);kbT=setTimeout(()=>{if(kbField(document.activeElement))return;document.documentElement.classList.remove('kbd');fixBars()},120)});
