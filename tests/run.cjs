@@ -268,9 +268,11 @@ async function page(b, opts = {}) {
     { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
       await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
       const inp = q.locator('.ex input[inputmode], .ex input[type=number], .ex input').first();
-      await inp.focus(); await q.waitForTimeout(100);
+      await inp.scrollIntoViewIfNeeded(); await q.evaluate(() => scrollBy(0, -120)); await inp.focus(); await q.waitForTimeout(100);
       ok(await q.evaluate(() => document.documentElement.classList.contains('kbd') && getComputedStyle(document.querySelector('nav.tabs')).display === 'none'), 'ao digitar, o menu de baixo se esconde (não fica solto no meio da tela)');
+      const y0 = await q.evaluate(() => scrollY);
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(400);
+      ok(Math.abs((await q.evaluate(() => scrollY)) - y0) <= 2, 'digitar e sair do campo não rola a página (não vai para o rodapé)');
       const r = await q.evaluate(() => { const t = document.querySelector('nav.tabs').getBoundingClientRect(); return { kbd: document.documentElement.classList.contains('kbd'), bottom: Math.round(t.bottom), h: innerHeight, disp: getComputedStyle(document.querySelector('nav.tabs')).display }; });
       ok(!r.kbd && r.disp !== 'none' && Math.abs(r.bottom - r.h) <= 1, 'ao fechar o teclado, o menu volta colado no rodapé');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }

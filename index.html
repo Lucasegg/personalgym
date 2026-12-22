@@ -2082,8 +2082,8 @@ function vAlong(){if(ST.run)return `<h2 style="font-size:clamp(24px,4vw,34px);ma
 // ---------- iPhone: barras fixas (menu de baixo e descanso) se perdem quando o teclado abre e fecha ----------
 /** Campo que abre teclado (ou o seletor do iPhone). */
 const kbField=el=>!!el&&el.matches&&el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]),textarea,select')&&!el.closest('#gi');
-/** Faz o navegador recalcular as barras fixas (corrige o "pulo" para o meio da tela no Safari do iPhone). */
-function fixBars(){const y=window.scrollY;requestAnimationFrame(()=>{window.scrollTo(window.scrollX,y+1);requestAnimationFrame(()=>window.scrollTo(window.scrollX,y))});document.querySelectorAll('nav.tabs,.timer').forEach(b=>{b.style.transform='translateZ(0)';requestAnimationFrame(()=>{b.style.transform=''})})}
+/** Faz o navegador redesenhar as barras fixas no lugar certo, sem mexer na rolagem da página (no iPhone, rolar aqui levava ao rodapé). */
+function fixBars(){document.querySelectorAll('nav.tabs,.timer').forEach(b=>{b.style.transform='translateZ(0)';requestAnimationFrame(()=>{b.style.transform=''})})}
 let kbT=null;
 document.addEventListener('focusin',e=>{if(kbField(e.target)){clearTimeout(kbT);document.documentElement.classList.add('kbd')}});
 document.addEventListener('focusout',e=>{if(!kbField(e.target))return;clearTimeout(kbT);kbT=setTimeout(()=>{if(kbField(document.activeElement))return;document.documentElement.classList.remove('kbd');fixBars()},120)});
