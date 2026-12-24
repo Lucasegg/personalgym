@@ -293,6 +293,17 @@ async function page(b, opts = {}) {
       ok(!!(await q.$('.platehint')) ? await q.evaluate(() => document.querySelector('.platehint').getBoundingClientRect().width > 150) : true, 'dica de anilhas ocupa a largura do cartão');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
+    console.log('Celular: redesenhar a tela não tira do lugar nem do campo');
+    { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+      await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      const inp = q.locator('.ex input[data-k]').nth(1); await inp.scrollIntoViewIfNeeded(); await q.evaluate(() => scrollBy(0, -150)); await inp.focus(); await inp.fill('42');
+      const y0 = await q.evaluate(() => scrollY);
+      await q.evaluate(() => { document.activeElement.blur(); }); await q.waitForTimeout(100);
+      await inp.focus(); await q.waitForTimeout(900);
+      ok(Math.abs((await q.evaluate(() => scrollY)) - y0) <= 2, 'sincronizar/redesenhar enquanto você digita não rola a página');
+      ok(await q.evaluate(() => document.activeElement && document.activeElement.matches('.ex input[data-k]')), 'o campo continua com o cursor depois de redesenhar');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
+
     console.log('Gi: assistente de suporte com IA');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const q = await page(b); await q.goto(M); await q.waitForSelector('.gibtn', { timeout: 8000 });
