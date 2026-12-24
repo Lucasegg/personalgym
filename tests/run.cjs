@@ -280,10 +280,14 @@ async function page(b, opts = {}) {
     console.log('Celular: barra do descanso fixa ao voltar para o app');
     { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
       await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      await q.locator('.ex input[data-k]').first().focus(); await q.locator('.ex input[data-k]').first().fill('20');
       await q.locator('[data-a=done]').first().click(); await q.waitForSelector('#timer:not([hidden])', { timeout: 8000 }); await q.waitForTimeout(400);
+      ok(await q.evaluate(() => !document.activeElement.matches('input') && !document.documentElement.classList.contains('kbd')), 'tocar no ✓ fecha o teclado (o descanso fica visível)');
       const pos = () => q.evaluate(() => { const t = document.querySelector('nav.tabs').getBoundingClientRect(), m = document.getElementById('timer').getBoundingClientRect(); return { tb: Math.round(t.bottom), mb: Math.round(m.bottom), tt: Math.round(t.top), h: innerHeight }; });
       let r = await pos();
       ok(Math.abs(r.tb - r.h) <= 1 && Math.abs(r.mb - r.tt) <= 1, 'descanso fica logo acima do menu, colado no rodapé');
+      const c1 = await q.textContent('#tclock'); await q.waitForTimeout(2200);
+      ok((await q.textContent('#tclock')) !== c1, 'a contagem do descanso corre');
       const m0 = r.mb; await q.locator('.ex input').first().focus(); await q.waitForTimeout(600); r = await pos();
       ok(r.mb === m0 && Math.abs(r.tb - r.h) <= 1, 'ao digitar kg/reps, a barra do descanso não sai do lugar');
       await q.evaluate(() => document.activeElement.blur()); await q.waitForTimeout(400);

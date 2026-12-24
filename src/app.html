@@ -924,7 +924,7 @@ async function connect(){
 
 // ---------- Timer de descanso ----------
 let tEnd=0,tInt=null,actx=null;
-function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;$('#timer').hidden=false;setTimeout(()=>{try{placeSoon()}catch(e){}},0);clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;{const tm=$('#timer');tm.style.top='';tm.style.bottom='';tm.hidden=false}setTimeout(()=>{try{placeSoon()}catch(e){}},0);clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 function tick(){const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const sr=$('#sr');if(sr)sr.textContent='Descanso terminado. Hora da próxima série.'}if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
 
 // ---------- Tema (claro padrão; escuro opcional, guardado neste aparelho) ----------
@@ -2162,11 +2162,12 @@ function renderNow(){if(STANDALONE&&MOVE.to&&(MOVE.ask||MOVE.go)){const sp=$('#s
  {const st=$('#status');if(st&&!st.querySelector(':scope>.lang'))st.insertAdjacentHTML('afterbegin',giBtn()+langPick())}
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+(route==='alongamento'?'exercicios':route)));
  if(!STANDALONE&&needsOnb()){$('#view').innerHTML=vOnb();return}
- checkBadges();{const v=$('#view'),y=window.scrollY,ae=document.activeElement,fk=ae&&v.contains(ae)?focusKey(ae):null,sel=fk&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;v.innerHTML=badgePopHTML()+VIEWS[route]();if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);if(fk){const n=v.querySelector(fk);if(n){try{n.focus({preventScroll:true});if(sel&&n.setSelectionRange)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}}if(!document.getElementById('gi'))giRender();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
+ checkBadges();{const v=$('#view'),y=window.scrollY,ae=document.activeElement,fk=bgRender&&ae&&v.contains(ae)?focusKey(ae):null,sel=fk&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;v.innerHTML=badgePopHTML()+VIEWS[route]();if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);if(fk){const n=v.querySelector(fk);if(n){try{n.focus({preventScroll:true});if(sel&&n.setSelectionRange)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}}if(!document.getElementById('gi'))giRender();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
 // adia o redesenho só se a pessoa estiver digitando num campo visível (não perde o que está digitando)
 const typing=()=>{const a=document.activeElement;return !!a&&a.isConnected&&a.matches('#view input,#view textarea,#landing input')&&a.offsetParent!==null};
-function requestRender(){if(typing())needRender=true;else render()}
-document.addEventListener('focusout',()=>setTimeout(()=>{if(needRender&&!typing())render()},700));
+let bgRender=false;
+function requestRender(){if(typing())needRender=true;else{bgRender=true;try{render()}finally{bgRender=false}}}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(needRender&&!typing()){bgRender=true;try{render()}finally{bgRender=false}}},700));
 function go(){const h=location.hash.slice(1);route=VIEWS[h]?h:'hoje';render();window.scrollTo(0,0);if(typeof acct!=='undefined'&&acct.ready&&Date.now()-acct.last>20000)syncAll()}
 addEventListener('hashchange',go);
 const ro=new ResizeObserver(()=>charts());ro.observe($('#view'));
@@ -2198,7 +2199,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='authform'){e.preventDef
 document.addEventListener('click',e=>{const op=document.querySelector('.acct[open]');if(op&&!e.target.closest('.acct'))op.open=false;const ml=e.target.closest('.acct .menu a[href^="#"]');if(ml){if(op)op.open=false;if(ml.getAttribute('href')===location.hash){e.preventDefault();go()}return}const b=e.target.closest('[data-a]');if(!b)return;if(op&&b.closest('.acct'))op.open=false;const a=b.dataset.a,i=+b.dataset.i;
  if(a==='sess'){selSid=i;render()}
  else if(a==='discard'){draft=null;saveDraft();keepAwake(false);render()}
- else if(a==='done'){const j=+b.dataset.j,s=draft.ex[i].sets[j];s.done=!s.done;if(s.done){if(!s.r)s.r=String(topRep(prescribe(split()[draft.sid].slots[i],i,curWeek()).reps));if(!draft.start)draft.start=Date.now();keepAwake(true);const pr=prescribe(split()[draft.sid].slots[i],i,curWeek());startTimer(pr.rest[0],'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}saveDraft();render()}
+ else if(a==='done'){try{const ae=document.activeElement;if(ae&&kbField(ae))ae.blur()}catch(e){}document.documentElement.classList.remove('kbd');const j=+b.dataset.j,s=draft.ex[i].sets[j];s.done=!s.done;if(s.done){if(!s.r)s.r=String(topRep(prescribe(split()[draft.sid].slots[i],i,curWeek()).reps));if(!draft.start)draft.start=Date.now();keepAwake(true);const pr=prescribe(split()[draft.sid].slots[i],i,curWeek());startTimer(pr.rest[0],'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}saveDraft();render()}
  else if(a==='hold'){if(HOLD&&HOLD.i===i){const sec=Math.round((Date.now()-HOLD.t)/1000),st=draft.ex[i].sets,j=st.findIndex(x=>!x.done);clearInterval(holdInt);HOLD=null;if(j>=0){st[j].r=String(sec);st[j].done=true;if(!draft.start)draft.start=Date.now();saveDraft();startTimer(50,'Descanso · '+vname(vid(draft.ex[i].p,draft.ex[i].v)))}render()}else{HOLD={i,t:Date.now()};clearInterval(holdInt);holdInt=setInterval(()=>{const el=$('#holdt');if(el)el.textContent=Math.round((Date.now()-HOLD.t)/1000)+' s'},250);render()}}
  else if(a==='rmex'){const sid=+b.dataset.sid,k=b.dataset.k;if(pendingRm!==k){pendingRm=k;return render()}
   const m0=bonusMap(split()),m=modsFor(sid),ad=m.add.findIndex(x=>x.k===k),nm=(()=>{const sl=split()[sid].slots.find(x=>x.k===k);return sl?slotLabel(sid,sl):''})();if(ad>=0)m.add.splice(ad,1);else if(!m.rm.includes(k))m.rm.push(k);
