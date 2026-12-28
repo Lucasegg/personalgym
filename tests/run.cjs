@@ -308,6 +308,18 @@ async function page(b, opts = {}) {
       ok(await q.evaluate(() => document.activeElement && document.activeElement.matches('.ex input[data-k]')), 'o campo continua com o cursor depois de redesenhar');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
+    console.log('Celular: guarda de rolagem ao digitar');
+    { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+      await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      const inp = q.locator('.ex input[data-k]').first(); await inp.scrollIntoViewIfNeeded(); await inp.focus(); await inp.fill('30');
+      await q.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await q.waitForTimeout(400);
+      ok(await q.evaluate(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'se a página pula sozinha para o final, volta para o campo em que você digita');
+      await q.evaluate(() => document.activeElement.blur()); await q.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await q.waitForTimeout(600);
+      ok(await q.evaluate(() => { const el = document.querySelector('.ex input[data-k]'); const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'também ao fechar o teclado (sair do campo)');
+      await q.waitForTimeout(2600); await q.touchscreen.tap(200, 400); await q.evaluate(() => { document.dispatchEvent(new Event('touchmove')); window.scrollTo(0, 0); }); await q.waitForTimeout(400);
+      ok(await q.evaluate(() => scrollY) < 50, 'rolar com o dedo não é impedido');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
+
     console.log('Gi: assistente de suporte com IA');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const q = await page(b); await q.goto(M); await q.waitForSelector('.gibtn', { timeout: 8000 });

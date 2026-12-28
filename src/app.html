@@ -2067,6 +2067,18 @@ let kbT=null;
 document.addEventListener('focusin',e=>{if(kbField(e.target)){clearTimeout(kbT);document.documentElement.classList.add('kbd')}});
 document.addEventListener('focusout',e=>{if(!kbField(e.target))return;clearTimeout(kbT);kbT=setTimeout(()=>{if(kbField(document.activeElement))return;document.documentElement.classList.remove('kbd');fixBars()},120)});
 if(window.visualViewport){let vvT=null;const vv=window.visualViewport,chk=()=>{clearTimeout(vvT);vvT=setTimeout(()=>{const aberto=window.innerHeight-vv.height>120;if(!aberto&&!kbField(document.activeElement)){document.documentElement.classList.remove('kbd');fixBars()}},150)};vv.addEventListener('resize',chk);addEventListener('orientationchange',()=>setTimeout(fixBars,300))}
+// ---------- Guarda de rolagem: se a página "pula" sozinha para longe do campo em que você digita, volta para ele ----------
+let gField=null,gKey=null,gUntil=0,gTouch=0,gLock=false;
+document.addEventListener('touchmove',()=>{gTouch=Date.now()},{passive:true});
+document.addEventListener('wheel',()=>{gTouch=Date.now()},{passive:true});
+/** O campo lembrado (ou o mesmo campo recriado depois de redesenhar a tela). */
+const gEl=()=>gField&&gField.isConnected?gField:(gKey&&document.querySelector('#view '+gKey))||null;
+/** Se o campo saiu da tela sem você rolar, centraliza ele de novo. */
+function gCheck(){if(gLock||Date.now()>gUntil||Date.now()-gTouch<700)return;const el=gEl();if(!el)return;const r=el.getBoundingClientRect(),vh=(window.visualViewport?visualViewport.height:innerHeight);if(r.bottom<0||r.top>vh){gLock=true;try{el.scrollIntoView({block:'center'})}catch(e){}setTimeout(()=>{gLock=false},120)}}
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('#view input:not([type=checkbox]):not([type=radio]),#view textarea')){gField=t;try{gKey=focusKey(t)}catch(x){gKey=null}gUntil=Date.now()+2500}});
+document.addEventListener('focusout',e=>{if(e.target===gField){gUntil=Date.now()+2500;[150,450,900,1600].forEach(ms=>setTimeout(gCheck,ms))}});
+addEventListener('scroll',()=>{if(Date.now()<gUntil)requestAnimationFrame(gCheck)},{passive:true});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(gField){gUntil=Date.now()+2500;[100,400,900].forEach(ms=>setTimeout(gCheck,ms))}});
 // ---------- Gi: assistente de suporte com IA (responde pelo conteúdo do site; encaminha ao suporte quando não sabe) ----------
 const GI_WA='5511985017781';
 const GI_AV='<svg class="giav" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="var(--acc)"/><circle cx="32" cy="34" r="19" fill="#fff"/><path d="M15 31a17 17 0 0 1 34 0" fill="none" stroke="#15181d" stroke-width="4" stroke-linecap="round"/><rect x="10" y="29" width="7" height="12" rx="3.5" fill="#15181d"/><rect x="47" y="29" width="7" height="12" rx="3.5" fill="#15181d"/><path d="M50 41c0 6-5 9-11 9" fill="none" stroke="#15181d" stroke-width="3" stroke-linecap="round"/><circle cx="37" cy="50" r="3" fill="#15181d"/><circle cx="25.5" cy="33" r="2.6" fill="#15181d"/><circle cx="38.5" cy="33" r="2.6" fill="#15181d"/><path d="M26 40c3.5 3 8.5 3 12 0" fill="none" stroke="#15181d" stroke-width="2.6" stroke-linecap="round"/></svg>';
@@ -2162,7 +2174,7 @@ function renderNow(){if(STANDALONE&&MOVE.to&&(MOVE.ask||MOVE.go)){const sp=$('#s
  {const st=$('#status');if(st&&!st.querySelector(':scope>.lang'))st.insertAdjacentHTML('afterbegin',giBtn()+langPick())}
  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+(route==='alongamento'?'exercicios':route)));
  if(!STANDALONE&&needsOnb()){$('#view').innerHTML=vOnb();return}
- checkBadges();{const v=$('#view'),y=window.scrollY,ae=document.activeElement,fk=bgRender&&ae&&v.contains(ae)?focusKey(ae):null,sel=fk&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;v.innerHTML=badgePopHTML()+VIEWS[route]();if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);if(fk){const n=v.querySelector(fk);if(n){try{n.focus({preventScroll:true});if(sel&&n.setSelectionRange)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}}if(!document.getElementById('gi'))giRender();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
+ checkBadges();{const v=$('#view'),y=window.scrollY,ae=document.activeElement,fk=bgRender&&ae&&v.contains(ae)?focusKey(ae):null,sel=fk&&'selectionStart' in ae?[ae.selectionStart,ae.selectionEnd]:null;v.innerHTML=badgePopHTML()+VIEWS[route]();if(Math.abs(window.scrollY-y)>1)window.scrollTo(window.scrollX,y);if(Date.now()<gUntil)setTimeout(gCheck,0);if(fk){const n=v.querySelector(fk);if(n){try{n.focus({preventScroll:true});if(sel&&n.setSelectionRange)n.setSelectionRange(sel[0],sel[1])}catch(e){}}}}if(!document.getElementById('gi'))giRender();const af=$('#appfoot');if(af)af.innerHTML=footHTML();charts();needRender=false}
 // adia o redesenho só se a pessoa estiver digitando num campo visível (não perde o que está digitando)
 const typing=()=>{const a=document.activeElement;return !!a&&a.isConnected&&a.matches('#view input,#view textarea,#landing input')&&a.offsetParent!==null};
 let bgRender=false;
