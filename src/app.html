@@ -923,9 +923,9 @@ async function connect(){
  }catch(e){}}
 
 // ---------- Timer de descanso ----------
-let tEnd=0,tInt=null,actx=null;
-function startTimer(sec,label){tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;{const tm=$('#timer');tm.style.top='';tm.style.bottom='';tm.hidden=false}setTimeout(()=>{try{placeSoon()}catch(e){}},0);clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
-function tick(){const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const sr=$('#sr');if(sr)sr.textContent='Descanso terminado. Hora da próxima série.'}if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
+let tEnd=0,tInt=null,actx=null,lastTick=0;
+function startTimer(sec,label){try{dg('descanso '+sec+'s')}catch(e){}tEnd=Date.now()+sec*1000;$('#tlabel').textContent=label;{const tm=$('#timer');tm.style.top='';tm.style.bottom='';tm.hidden=false}setTimeout(()=>{try{placeSoon()}catch(e){}},0);clearInterval(tInt);tInt=setInterval(tick,250);tick();try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function tick(){lastTick=Date.now();const r=Math.round((tEnd-Date.now())/1000);const a=Math.abs(r);$('#tclock').textContent=(r<0?'+':'')+Math.floor(a/60)+':'+String(a%60).padStart(2,'0');if(r===0){try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}const sr=$('#sr');if(sr)sr.textContent='Descanso terminado. Hora da próxima série.'}if(r===0&&actx){try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.2,actx.currentTime);o.start();o.stop(actx.currentTime+.4)}catch(e){}}$('#tlabel').textContent=r<=0?'Hora da próxima série':$('#tlabel').textContent.replace('Hora da próxima série','Descanso')}
 
 // ---------- Tema (claro padrão; escuro opcional, guardado neste aparelho) ----------
 const getTheme=()=>{try{return localStorage.getItem('ft-theme')||'light'}catch(e){return 'light'}};
@@ -2074,11 +2074,31 @@ document.addEventListener('wheel',()=>{gTouch=Date.now()},{passive:true});
 /** O campo lembrado (ou o mesmo campo recriado depois de redesenhar a tela). */
 const gEl=()=>gField&&gField.isConnected?gField:(gKey&&document.querySelector('#view '+gKey))||null;
 /** Se o campo saiu da tela sem você rolar, centraliza ele de novo. */
-function gCheck(){if(gLock||Date.now()>gUntil||Date.now()-gTouch<700)return;const el=gEl();if(!el)return;const r=el.getBoundingClientRect(),vh=(window.visualViewport?visualViewport.height:innerHeight);if(r.bottom<0||r.top>vh){gLock=true;try{el.scrollIntoView({block:'center'})}catch(e){}setTimeout(()=>{gLock=false},120)}}
+function gCheck(){if(gLock||Date.now()>gUntil||Date.now()-gTouch<700)return;const el=gEl();if(!el)return;const r=el.getBoundingClientRect(),vh=(window.visualViewport?visualViewport.height:innerHeight);if(r.bottom<0||r.top>vh){gLock=true;dg('volta ao campo de y='+Math.round(scrollY));try{el.scrollIntoView({block:'center'})}catch(e){}setTimeout(()=>{gLock=false},120)}}
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('#view input:not([type=checkbox]):not([type=radio]),#view textarea')){gField=t;try{gKey=focusKey(t)}catch(x){gKey=null}gUntil=Date.now()+2500}});
 document.addEventListener('focusout',e=>{if(e.target===gField){gUntil=Date.now()+2500;[150,450,900,1600].forEach(ms=>setTimeout(gCheck,ms))}});
 addEventListener('scroll',()=>{if(Date.now()<gUntil)requestAnimationFrame(gCheck)},{passive:true});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(gField){gUntil=Date.now()+2500;[100,400,900].forEach(ms=>setTimeout(gCheck,ms))}});
+// ---------- Diagnóstico (iPhone): registra o que aconteceu quando a contagem trava ou a página pula; envia só dados técnicos ----------
+const DG={ev:[],t0:Date.now(),sent:0,last:0};
+/** Anota um acontecimento técnico (os últimos 40 ficam guardados). */
+function dg(e){try{DG.ev.push(((Date.now()-DG.t0)/1000).toFixed(1)+'s '+e);if(DG.ev.length>40)DG.ev.shift()}catch(x){}}
+/** Envia o diagnóstico (no máximo 1 por minuto e 5 por sessão). */
+function dgSend(motivo){try{const now=Date.now();if(DG.sent>=5||now-DG.last<60000)return;DG.sent++;DG.last=now;const tm=document.getElementById('timer'),r=tm?tm.getBoundingClientRect():null,vv=window.visualViewport;
+ const estado=`rota=${route} y=${Math.round(scrollY)} doc=${document.documentElement.scrollHeight} ih=${innerHeight} vv=${vv?Math.round(vv.height)+'+'+Math.round(vv.offsetTop):'-'} kbd=${document.documentElement.classList.contains('kbd')} gated=${document.body.classList.contains('gated')} timer=${tm?(tm.hidden?'oculto':Math.round(r.top)+'-'+Math.round(r.bottom)):'-'} relogio=${(document.getElementById('tclock')||{}).textContent} tEnd=${tEnd?Math.round((tEnd-now)/1000)+'s':'0'} ultimoTick=${lastTick?Math.round((now-lastTick)/1000)+'s':'-'} vis=${document.visibilityState}`;
+ const body=JSON.stringify({diag:{motivo,pwa:!!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches),estado,ev:DG.ev}});
+ if(navigator.sendBeacon)navigator.sendBeacon('/api/cspreport',new Blob([body],{type:'text/plain'}));else fetch('/api/cspreport',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}}
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('input,textarea'))dg('foco '+(t.dataset.k||t.id||t.tagName)+' y='+Math.round(scrollY))});
+document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.matches&&t.matches('input,textarea'))dg('saiu '+(t.dataset.k||t.id||t.tagName)+' y='+Math.round(scrollY))});
+document.addEventListener('visibilitychange',()=>dg('tela '+document.visibilityState));
+addEventListener('pageshow',e=>dg('pageshow '+(e.persisted?'cache':'novo')));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>dg('vv '+Math.round(visualViewport.height)+'+'+Math.round(visualViewport.offsetTop)));
+{let py=scrollY,pt=Date.now();addEventListener('scroll',()=>{const y=scrollY,n=Date.now();if(Math.abs(y-py)>400&&n-pt<400&&n-gTouch>700){dg('pulo '+Math.round(py)+'→'+Math.round(y));const fim=y+innerHeight>=document.documentElement.scrollHeight-60;if(fim&&gField)dgSend('pagina_pulou')}py=y;pt=n},{passive:true})}
+/** Vigia da contagem: se o relógio do descanso parar de andar (o iPhone pausa os relógios da página), religa a partir do horário certo. */
+setInterval(()=>{const tm=document.getElementById('timer');if(!tEnd||!tm||tm.hidden)return;if(Date.now()-lastTick>1600){dg('contagem parada '+Math.round((Date.now()-lastTick)/1000)+'s');dgSend('contagem_parada');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+ const r=tm.getBoundingClientRect(),vh=window.visualViewport?visualViewport.height+visualViewport.offsetTop:innerHeight;if((r.bottom<=0||r.top>=vh||getComputedStyle(tm).display==='none')&&!document.documentElement.classList.contains('kbd')){dg('descanso fora da tela '+Math.round(r.top));dgSend('descanso_fora');tm.style.top='';tm.style.bottom='';try{placeSoon()}catch(e){}}},1000);
+const tickWake=()=>{if(tEnd){clearInterval(tInt);tInt=setInterval(tick,250);tick()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tickWake()});addEventListener('pageshow',tickWake);addEventListener('focus',tickWake);
 // ---------- Gi: assistente de suporte com IA (responde pelo conteúdo do site; encaminha ao suporte quando não sabe) ----------
 const GI_WA='5511985017781';
 const GI_AV='<svg class="giav" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="var(--acc)"/><circle cx="32" cy="34" r="19" fill="#fff"/><path d="M15 31a17 17 0 0 1 34 0" fill="none" stroke="#15181d" stroke-width="4" stroke-linecap="round"/><rect x="10" y="29" width="7" height="12" rx="3.5" fill="#15181d"/><rect x="47" y="29" width="7" height="12" rx="3.5" fill="#15181d"/><path d="M50 41c0 6-5 9-11 9" fill="none" stroke="#15181d" stroke-width="3" stroke-linecap="round"/><circle cx="37" cy="50" r="3" fill="#15181d"/><circle cx="25.5" cy="33" r="2.6" fill="#15181d"/><circle cx="38.5" cy="33" r="2.6" fill="#15181d"/><path d="M26 40c3.5 3 8.5 3 12 0" fill="none" stroke="#15181d" stroke-width="2.6" stroke-linecap="round"/></svg>';
@@ -2227,7 +2247,7 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='rmset'){draft.ex[i].sets.pop();saveDraft();render()}
  else if(a==='finish'){const s=split()[draft.sid],dur=+($('#dur').value)||(draft.start?Math.max(1,Math.round((Date.now()-draft.start)/6e4)):0);
   const l={id:Date.now().toString(36),date:todayISO(),sid:draft.sid,letra:s.letra,nome:s.nome,gym:S.gym,dur:Math.min(240,dur),rpe:draft.rpe,nota:draft.nota.slice(0,500),semana:weekInfo(curWeek()).label,cpre:cObj(draft.cpre),cpos:cObj(draft.cpos),ex:draft.ex.map(e=>({v:vid(e.p,e.v),p:e.p,sets:e.sets.filter(x=>x.done).map(x=>({kg:+x.kg||0,r:+x.r||0}))})).filter(e=>e.sets.length)};
-  lastPRs=findPRs(l,LOGS);lastDay={dur:l.dur,sets:l.ex.reduce((a,e)=>a+e.sets.length,0),cpre:l.cpre,cpos:l.cpos,kcal:[l.cpre,l.cpos].reduce((a,c)=>a+(c&&c.kcal||0),0)};LOGS.push(l);saveLog(l);draft=null;saveDraft();selSid=null;keepAwake(false);$('#timer').hidden=true;clearInterval(tInt);location.hash='#progresso';if(route==='progresso')render()}
+  lastPRs=findPRs(l,LOGS);lastDay={dur:l.dur,sets:l.ex.reduce((a,e)=>a+e.sets.length,0),cpre:l.cpre,cpos:l.cpos,kcal:[l.cpre,l.cpos].reduce((a,c)=>a+(c&&c.kcal||0),0)};LOGS.push(l);saveLog(l);draft=null;saveDraft();selSid=null;keepAwake(false);$('#timer').hidden=true;clearInterval(tInt);tEnd=0;location.hash='#progresso';if(route==='progresso')render()}
  else if(a==='goal'){S.perfil.obj=b.dataset.k;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(a==='gymfull'){S.gymFull=b.checked;saveState();render()}
  else if(a==='gymcol'){const c=b.dataset.c;S.gymCol=S.gymCol||{};if(c)S.gymCol[S.gym]=c;else delete S.gymCol[S.gym];saveState();render()}
@@ -2321,7 +2341,7 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='logout'){(async()=>{if(syncT||acct.busy){clearTimeout(syncT);syncT=null;for(let i=0;i<20&&acct.busy;i++)await new Promise(r=>setTimeout(r,150));try{await syncAll()}catch(e){}}})().finally(()=>{NA.signOut().catch(()=>{});acct.user=null;acct.admin=false;acct.access=null;PAY.msg='';PAY.msg2='';REF.d=null;REF.err=false;LEMB.d=null;LEMB.err=false;LEMB.sel=null;acct.msg='';authMode='login';clearLocal();try{history.replaceState(null,'',location.pathname)}catch(e){}window.scrollTo(0,0);render()})}
  else if(a==='syncnow'){syncAll()}
  else if(a==='export'){const blob=new Blob([JSON.stringify({app:'ficha-treino',v:1,data:todayISO(),state:S,logs:LOGS},null,1)],{type:'application/json'});const u=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=u;ln.download='ficha-treino-backup-'+todayISO()+'.json';document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);importMsg='Backup baixado.';render()}
- else if(a==='t-15'){tEnd-=15000;tick()}else if(a==='t+15'){tEnd+=15000;tick()}else if(a==='t-stop'){$('#timer').hidden=true;clearInterval(tInt)}});
+ else if(a==='t-15'){tEnd-=15000;tick()}else if(a==='t+15'){tEnd+=15000;tick()}else if(a==='t-stop'){$('#timer').hidden=true;clearInterval(tInt);tEnd=0}});
 
 applyTheme(getTheme());go();connect();
 }

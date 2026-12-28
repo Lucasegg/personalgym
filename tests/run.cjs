@@ -320,6 +320,19 @@ async function page(b, opts = {}) {
       ok(await q.evaluate(() => scrollY) < 50, 'rolar com o dedo não é impedido');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
+    console.log('Celular: vigia da contagem do descanso');
+    { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+      const beacons = []; await q.route('**/api/cspreport', r => { beacons.push(r.request().postData() || ''); r.fulfill({ status: 204, body: '' }); });
+      await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      await q.locator('[data-a=done]').first().click(); await q.waitForSelector('#timer:not([hidden])', { timeout: 8000 }); await q.waitForTimeout(300);
+      // simula o iPhone pausando o relógio da página
+      await q.evaluate(() => { const id = setInterval(() => { }, 1e6); for (let i = 1; i <= id; i++) clearInterval(i); });
+      const c1 = await q.textContent('#tclock'); await q.waitForTimeout(2500);
+      ok((await q.textContent('#tclock')) === c1, '(teste) relógio da página parado de propósito');
+      await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await q.waitForTimeout(1300);
+      ok((await q.textContent('#tclock')) !== c1, 'ao voltar para o app, a contagem volta a andar do horário certo');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
+
     console.log('Gi: assistente de suporte com IA');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const q = await page(b); await q.goto(M); await q.waitForSelector('.gibtn', { timeout: 8000 });
