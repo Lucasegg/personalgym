@@ -320,6 +320,17 @@ async function page(b, opts = {}) {
       ok(await q.evaluate(() => scrollY) < 50, 'rolar com o dedo não é impedido');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
+    console.log('Celular: altura errada do iPhone não mexe nas barras nem na página');
+    { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
+      await q.addInitScript(() => { const real = window.visualViewport; Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => new Proxy(real, { get: (t, k) => k === 'height' ? 390 : (typeof t[k] === 'function' ? t[k].bind(t) : t[k]) }) }); });
+      await user(q); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      await q.locator('[data-a=done]').first().click(); await q.waitForSelector('#timer:not([hidden])', { timeout: 8000 }); await q.waitForTimeout(300);
+      await q.evaluate(() => scrollTo(0, 600)); await q.evaluate(() => { window.dispatchEvent(new Event('resize')); document.dispatchEvent(new Event('visibilitychange')); }); await q.waitForTimeout(1300);
+      const r = await q.evaluate(() => { const t = document.querySelector('nav.tabs').getBoundingClientRect(), m = document.getElementById('timer').getBoundingClientRect(); return { tb: Math.round(t.bottom), mb: Math.round(m.bottom), tt: Math.round(t.top), h: innerHeight, y: scrollY }; });
+      ok(Math.abs(r.tb - r.h) <= 1 && Math.abs(r.mb - r.tt) <= 1, 'com a altura falsa (390) as barras continuam no rodapé');
+      ok(Math.abs(r.y - 600) <= 2, 'e a página não pula');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
+
     console.log('Celular: vigia da contagem do descanso');
     { const c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message));
       const beacons = []; await q.route('**/api/cspreport', r => { beacons.push(r.request().postData() || ''); r.fulfill({ status: 204, body: '' }); });

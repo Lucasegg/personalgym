@@ -2052,8 +2052,9 @@ const kbField=el=>!!el&&el.matches&&el.matches('input:not([type=checkbox]):not([
 /** Faz o navegador redesenhar as barras fixas no lugar certo, sem mexer na rolagem da página (no iPhone, rolar aqui levava ao rodapé). */
 /** Coloca as barras de baixo (menu e descanso) pela altura VISÍVEL da tela. No iPhone, ao voltar do segundo plano ou
  *  fechar o teclado, a altura usada pelo "bottom:0" fica errada e as barras sobem para o meio; por cima ("top") não erra. */
-function placeBars(){const vv=window.visualViewport;if(!vv||document.documentElement.classList.contains('kbd'))return; // digitando: as barras ficam paradas onde estão
- const base=vv.offsetTop+vv.height,tabs=document.querySelector('nav.tabs'),tm=document.getElementById('timer');
+function placeBars(){if(document.documentElement.classList.contains('kbd'))return; // digitando: as barras ficam paradas onde estão
+ // altura do app (innerHeight); a do visualViewport no iPhone às vezes vem errada (390 com a tela de 797) e jogava as barras para o meio
+ const ih=window.innerHeight;if(!ih||ih<420)return;const base=ih,tabs=document.querySelector('nav.tabs'),tm=document.getElementById('timer');
  const tabsFix=tabs&&getComputedStyle(tabs).position==='fixed'&&getComputedStyle(tabs).display!=='none'&&matchMedia('(max-width:760px)').matches;
  let y=base;if(tabs){if(tabsFix){tabs.style.top=Math.round(base-tabs.offsetHeight)+'px';tabs.style.bottom='auto';y=base-tabs.offsetHeight}else{tabs.style.top='';tabs.style.bottom=''}}
  if(tm&&!tm.hidden){tm.style.top=Math.round(y-tm.offsetHeight)+'px';tm.style.bottom='auto'}}
@@ -2074,13 +2075,13 @@ document.addEventListener('wheel',()=>{gTouch=Date.now()},{passive:true});
 /** O campo lembrado (ou o mesmo campo recriado depois de redesenhar a tela). */
 const gEl=()=>gField&&gField.isConnected?gField:(gKey&&document.querySelector('#view '+gKey))||null;
 /** Se o campo saiu da tela sem você rolar, centraliza ele de novo. */
-function gCheck(){if(gLock||Date.now()>gUntil||Date.now()-gTouch<700)return;const el=gEl();if(!el)return;const r=el.getBoundingClientRect(),vh=(window.visualViewport?visualViewport.height:innerHeight);if(r.bottom<0||r.top>vh){gLock=true;dg('volta ao campo de y='+Math.round(scrollY));try{el.scrollIntoView({block:'center'})}catch(e){}setTimeout(()=>{gLock=false},120)}}
+function gCheck(){if(gLock||Date.now()>gUntil||Date.now()-gTouch<700)return;const el=gEl();if(!el)return;const r=el.getBoundingClientRect(),vh=innerHeight,fim=scrollY+innerHeight>=document.documentElement.scrollHeight-80;if(fim&&(r.bottom<0||r.top>vh)){gLock=true;dg('volta ao campo de y='+Math.round(scrollY));try{el.scrollIntoView({block:'center'})}catch(e){}setTimeout(()=>{gLock=false},120)}}
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('#view input:not([type=checkbox]):not([type=radio]),#view textarea')){gField=t;try{gKey=focusKey(t)}catch(x){gKey=null}gUntil=Date.now()+2500}});
 document.addEventListener('focusout',e=>{if(e.target===gField){gUntil=Date.now()+2500;[150,450,900,1600].forEach(ms=>setTimeout(gCheck,ms))}});
 addEventListener('scroll',()=>{if(Date.now()<gUntil)requestAnimationFrame(gCheck)},{passive:true});
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(gField){gUntil=Date.now()+2500;[100,400,900].forEach(ms=>setTimeout(gCheck,ms))}});
 // ---------- Diagnóstico (iPhone): registra o que aconteceu quando a contagem trava ou a página pula; envia só dados técnicos ----------
-const DG={ev:[],t0:Date.now(),sent:0,last:0};
+const DG={ev:[],t0:Date.now(),sent:0,last:0,vis:0};
 /** Anota um acontecimento técnico (os últimos 40 ficam guardados). */
 function dg(e){try{DG.ev.push(((Date.now()-DG.t0)/1000).toFixed(1)+'s '+e);if(DG.ev.length>40)DG.ev.shift()}catch(x){}}
 /** Envia o diagnóstico (no máximo 1 por minuto e 5 por sessão). */
@@ -2090,13 +2091,13 @@ function dgSend(motivo){try{const now=Date.now();if(DG.sent>=5||now-DG.last<6000
  if(navigator.sendBeacon)navigator.sendBeacon('/api/cspreport',new Blob([body],{type:'text/plain'}));else fetch('/api/cspreport',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(e){}}
 document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.matches&&t.matches('input,textarea'))dg('foco '+(t.dataset.k||t.id||t.tagName)+' y='+Math.round(scrollY))});
 document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.matches&&t.matches('input,textarea'))dg('saiu '+(t.dataset.k||t.id||t.tagName)+' y='+Math.round(scrollY))});
-document.addEventListener('visibilitychange',()=>dg('tela '+document.visibilityState));
+document.addEventListener('visibilitychange',()=>{DG.vis=Date.now();dg('tela '+document.visibilityState)});
 addEventListener('pageshow',e=>dg('pageshow '+(e.persisted?'cache':'novo')));
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>dg('vv '+Math.round(visualViewport.height)+'+'+Math.round(visualViewport.offsetTop)));
 {let py=scrollY,pt=Date.now();addEventListener('scroll',()=>{const y=scrollY,n=Date.now();if(Math.abs(y-py)>400&&n-pt<400&&n-gTouch>700){dg('pulo '+Math.round(py)+'→'+Math.round(y));const fim=y+innerHeight>=document.documentElement.scrollHeight-60;if(fim&&gField)dgSend('pagina_pulou')}py=y;pt=n},{passive:true})}
 /** Vigia da contagem: se o relógio do descanso parar de andar (o iPhone pausa os relógios da página), religa a partir do horário certo. */
-setInterval(()=>{const tm=document.getElementById('timer');if(!tEnd||!tm||tm.hidden)return;if(Date.now()-lastTick>1600){dg('contagem parada '+Math.round((Date.now()-lastTick)/1000)+'s');dgSend('contagem_parada');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
- const r=tm.getBoundingClientRect(),vh=window.visualViewport?visualViewport.height+visualViewport.offsetTop:innerHeight;if((r.bottom<=0||r.top>=vh||getComputedStyle(tm).display==='none')&&!document.documentElement.classList.contains('kbd')){dg('descanso fora da tela '+Math.round(r.top));dgSend('descanso_fora');tm.style.top='';tm.style.bottom='';try{placeSoon()}catch(e){}}},1000);
+setInterval(()=>{const tm=document.getElementById('timer');if(!tEnd||!tm||tm.hidden)return;if(Date.now()-lastTick>1600){dg('contagem parada '+Math.round((Date.now()-lastTick)/1000)+'s');if(document.visibilityState==='visible'&&Date.now()-DG.vis>3000)dgSend('contagem_parada');clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+ const r=tm.getBoundingClientRect(),vh=innerHeight;if((r.bottom<=0||r.top>=vh||getComputedStyle(tm).display==='none')&&!document.documentElement.classList.contains('kbd')){dg('descanso fora da tela '+Math.round(r.top));dgSend('descanso_fora');tm.style.top='';tm.style.bottom='';try{placeSoon()}catch(e){}}},1000);
 const tickWake=()=>{if(tEnd){clearInterval(tInt);tInt=setInterval(tick,250);tick()}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tickWake()});addEventListener('pageshow',tickWake);addEventListener('focus',tickWake);
 // ---------- Gi: assistente de suporte com IA (responde pelo conteúdo do site; encaminha ao suporte quando não sabe) ----------
