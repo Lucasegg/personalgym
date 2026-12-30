@@ -344,6 +344,21 @@ async function page(b, opts = {}) {
       ok((await q.textContent('#tclock')) !== c1, 'ao voltar para o app, a contagem volta a andar do horário certo');
       ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); await c.close(); }
 
+    console.log('Treino atrasado: check-in e concluir até 3 dias atrás');
+    { const q = await page(b); await user(q, { email: 'atrasado@teste.com', id: 'id-atr', name: 'Atr' }); await q.goto(M + '#hoje'); await q.waitForSelector('main', { state: 'visible', timeout: 8000 }); await q.waitForTimeout(500);
+      const iso = k => { const x = new Date(Date.now() - k * 864e5); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+      await q.click('[data-a=ciopen]'); await q.waitForSelector('#cidata');
+      const opts = await q.$$eval('#cidata option', o => o.map(x => x.value));
+      ok(opts.length === 4 && opts[0] === iso(0) && opts[3] === iso(3), 'check-in aceita hoje e os 3 dias anteriores (e nada além disso)');
+      ok((await q.textContent('#view')).includes('até 3 dias atrás'), 'a tela explica que dá para registrar treino esquecido');
+      await q.selectOption('#cidata', iso(1)); await q.click('[data-a=checkin]'); await q.waitForTimeout(300);
+      ok(await q.evaluate(d => JSON.parse(localStorage.getItem('ft-logs')).some(l => l.checkin && l.date === d), iso(1)), 'check-in de ontem fica registrado no dia de ontem');
+      await q.selectOption('#findia', iso(2)); await q.waitForTimeout(200);
+      ok((await q.textContent('#view')).includes('O treino fica registrado em'), 'ao escolher outro dia, avisa em que dia o treino vai ficar');
+      await q.locator('[data-a=done]').first().click(); await q.waitForTimeout(200); await q.fill('#dur', '55'); await q.click('[data-a=finish]'); await q.waitForTimeout(500);
+      ok(await q.evaluate(d => JSON.parse(localStorage.getItem('ft-logs')).some(l => !l.checkin && l.date === d && l.dur === 55), iso(2)), 'concluir treino de anteontem registra no dia certo, com a duração informada');
+      ok(q.errs.length === 0, 'sem erros de JavaScript ' + q.errs.join(' | ')); }
+
     console.log('Gi: assistente de suporte com IA');
     { const st = () => fetch(M + 'api/_mock').then(r => r.json());
       const q = await page(b); await q.goto(M); await q.waitForSelector('.gibtn', { timeout: 8000 });

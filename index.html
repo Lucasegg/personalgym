@@ -1062,6 +1062,13 @@ let ci=null,ciOpen=false;
 const CMOD=['Esteira','Bike','Elíptico','Escada','Corrida na rua','Caminhada','Natação','Outro'];
 const CINT=[['leve','Leve (conversa fácil)'],['moderada','Moderada (zona 2: dá para falar frases)'],['intensa','Intensa / intervalado (fala difícil)']];
 const cardioTxt=l=>l.cardio?[l.cardio.mod,l.cardio.km?String(l.cardio.km).replace('.',',')+' km':'',l.cardio.int].filter(Boolean).join(' · '):'';
+/** Treino atrasado: dá para registrar hoje e até 3 dias atrás (esqueceu de fazer o check-in ou concluir). */
+const LATE_DAYS=3;
+function lateDays(){const t=todayISO(),out=[];for(let k=0;k<=LATE_DAYS;k++){const d=dayISO(Date.now()-k*DAY),wd=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][new Date(d+'T12:00').getDay()];out.push({v:d,l:k===0?'Hoje':k===1?'Ontem · '+wd+' '+fmtD(d):wd+' '+fmtD(d)+' · há '+k+' dias'})}return out}
+/** Garante que a data fica entre hoje e 3 dias atrás. */
+const lateClamp=d=>{const L=lateDays();return L.some(x=>x.v===d)?d:L[0].v};
+/** Seletor do dia (hoje ou até 3 dias atrás). */
+const lateSel=(id,cur)=>`<select id="${id}">${lateDays().map(x=>`<option value="${x.v}" ${x.v===cur?'selected':''}>${x.l}</option>`).join('')}</select>`;
 function checkinHTML(sp){const t=todayISO();if(!ci||ci.day!==t)ci={day:t,tipo:'m'+selSid,data:t,dur:60,rpe:7};
  const today=LOGS.filter(l=>l.date===t),m=new Date(mondayISO()+'T00:00'),wkM=LOGS.filter(l=>isMusc(l)&&new Date(l.date+'T12:00')>=m).length;
  return `<h2>Check-in do dia</h2>${weekStrip()}<p class="small muted" style="margin:8px 0 12px"><b style="color:var(--ink)">${wkM} de ${S.perfil.dias}</b> treinos de musculação nesta semana${wkM>=S.perfil.dias?'. Meta batida!':'.'}</p>
@@ -1069,12 +1076,13 @@ function checkinHTML(sp){const t=todayISO();if(!ci||ci.day!==t)ci={day:t,tipo:'m
  <details class="cid" ${ciOpen?'open':''}><summary class="btn ${today.length?'':'pri '+(accDk()?'dark':'')}" style="display:flex;justify-content:center;width:100%" data-a="ciopen">${today.length?'+ Outro check-in':'Fazer check-in de hoje'}</summary>
  <div class="form" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))">
   <label class="f" style="grid-column:1/-1">O que você fez<select id="citipo">${sp.map(x=>`<option value="m${x.i}" ${ci.tipo==='m'+x.i?'selected':''}>Treino ${x.letra} · ${esc(x.nome)}</option>`).join('')}<option value="cardio" ${ci.tipo==='cardio'?'selected':''}>Cardio</option><option value="mob" ${ci.tipo==='mob'?'selected':''}>Mobilidade / alongamento</option></select></label>
-  <label class="f">Dia<input type="date" id="cidata" value="${ci.data}" max="${t}"></label>
+  <label class="f">Dia${lateSel('cidata',lateClamp(ci.data))}</label>
   <label class="f">Duração (min)<input id="cidur" inputmode="numeric" value="${ci.dur}"></label>
   ${ci.tipo==='cardio'?`<label class="f">Modalidade<select id="cimod">${CMOD.map(x=>`<option ${ci.mod===x?'selected':''}>${x}</option>`).join('')}</select></label><label class="f">Distância (km, opcional)<input id="cikm" inputmode="decimal" value="${esc(ci.km||'')}"></label><label class="f" style="grid-column:1/-1">Intensidade<select id="ciint">${CINT.map(([k,t])=>`<option value="${k}" ${ci.int===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}
  </div>
  <button class="btn pri ${accDk()?'dark':''}" style="width:100%;margin-top:10px" data-a="checkin">Confirmar check-in</button>
- <p class="small muted" style="margin:6px 0 0">Marca presença e avança a sequência A, B, C… Para o app sugerir cargas, registre as séries nos cartões do treino.</p></details>`}
+ <p class="small muted" style="margin:6px 0 0">Marca presença e avança a sequência A, B, C… Para o app sugerir cargas, registre as séries nos cartões do treino.</p></details>
+ <p class="small muted" style="margin:8px 0 0">Esqueceu de registrar? Dá para fazer o check-in de até ${LATE_DAYS} dias atrás: escolha o <b>Dia</b> no check-in.</p>`}
 let pendingGen=false;
 function fichaTags(f){return `${f.enf?ENFN[f.enf]:'fase padrão'} · ${f.R?f.R+' sem. de readaptação':'sem readaptação'}${f.vol?' · +'+f.vol+' série nos principais':''}${(f.prio||[]).length?' · prioridade: '+f.prio.map(p=>EX[p].n.toLowerCase()).join(', '):''}`}
 function fichaHTML(big){const f=ficha(),cw=changeWeek(),w=curWeek(),done=Math.min(cw,w),n=LOGS.filter(l=>isMusc(l)&&l.date>=f.d).length;
@@ -1130,8 +1138,10 @@ function vHojeIn(){const sp=split(),w=curWeek(),wi=weekInfo(w),g=G[S.perfil.obj]
   <h2>Terminar treino ${s.letra}</h2>
   <div class="form" style="margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))">
    <label class="f">Esforço da sessão (0–10)<select id="rpe">${[3,4,5,6,7,8,9,10].map(n=>`<option ${draft.rpe===n?'selected':''}>${n}</option>`).join('')}</select></label>
-   <label class="f">Duração (min)<input id="dur" inputmode="numeric" value="${draft.start?Math.min(180,Math.round((Date.now()-draft.start)/6e4)):''}" placeholder="auto"></label>
+   <label class="f">Duração (min)<input id="dur" inputmode="numeric" value="${draft.dia&&draft.dia!==todayISO()?'':draft.start?Math.min(180,Math.round((Date.now()-draft.start)/6e4)):''}" placeholder="${draft.dia&&draft.dia!==todayISO()?'ex.: 60':'auto'}"></label>
+   <label class="f" style="grid-column:1/-1">Dia do treino${lateSel('findia',lateClamp(draft.dia||todayISO()))}</label>
   </div>
+  ${draft.dia&&draft.dia!==todayISO()?`<p class="small muted" style="margin:6px 0 0">O treino fica registrado em <b>${esc(lateDays().find(x=>x.v===draft.dia)?.l||'')}</b>. Coloque a duração que você treinou.</p>`:''}
   <label class="f" style="margin-top:10px">Notas<textarea id="nota" placeholder="Ex.: ombro esquerdo incomodou no supino, troquei pela máquina">${esc(draft.nota)}</textarea></label>
   <p class="small muted">Séries concluídas: <b>${draft.ex.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0)}</b> de ${draft.ex.reduce((a,e)=>a+e.sets.length,0)}</p>
   <button class="btn pri ${g.dk?'dark':''}" style="width:100%" data-a="finish" ${busy?'':'disabled'}>Concluir treino ${s.letra}</button>
@@ -2258,7 +2268,7 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.rsel){ADM.r
  else if(t.id==='remtime'){REM.time=t.value}else if(t.id==='remant'){REM.ant=+t.value}
  else if(t.dataset.cf&&draft){const k=t.dataset.cf;draft[k]={...(draft[k]||{}),[t.dataset.ck]:t.value};if(k==='cpre')applyDayAdjust();saveDraft();render()}
  else if(t.id==='cmet'){corpoMetric=t.value;render()}
- else if(t.id==='citipo'){ci.tipo=t.value;if(t.value==='cardio'){ci.mod=ci.mod||'Esteira';ci.int=ci.int||'moderada';ci.dur=ci.dur==60?30:ci.dur}render()}else if(t.id==='cimod'){ci.mod=t.value}else if(t.id==='ciint'){ci.int=t.value}else if(t.id==='cikm'){ci.km=t.value}else if(t.id==='cidata'){ci.data=t.value||todayISO()}else if(t.id==='cidur'){ci.dur=t.value}
+ else if(t.id==='citipo'){ci.tipo=t.value;if(t.value==='cardio'){ci.mod=ci.mod||'Esteira';ci.int=ci.int||'moderada';ci.dur=ci.dur==60?30:ci.dur}render()}else if(t.id==='cimod'){ci.mod=t.value}else if(t.id==='ciint'){ci.int=t.value}else if(t.id==='cikm'){ci.km=t.value}else if(t.id==='cidata'){ci.data=lateClamp(t.value||todayISO())}else if(t.id==='findia'&&draft){draft.dia=lateClamp(t.value);saveDraft();render()}else if(t.id==='cidur'){ci.dur=t.value}
  else if(t.id==='importf'&&t.files[0]){t.files[0].text().then(txt=>{const o=JSON.parse(txt);if(!o||!o.state||!Array.isArray(o.logs))throw 0;S=norm(o.state);LOGS=o.logs;saveState();importMsg=`Backup restaurado: ${LOGS.length} treinos.`;render()}).catch(()=>{importMsg='Arquivo inválido: escolha um backup gerado por este app.';render()})}});
 document.addEventListener('submit',e=>{if(e.target.id==='authform'){e.preventDefault();doAuth(authMode)}else if(e.target.id==='ctform'){e.preventDefault();sendContact()}});
 document.addEventListener('click',e=>{const op=document.querySelector('.acct[open]');if(op&&!e.target.closest('.acct'))op.open=false;const ml=e.target.closest('.acct .menu a[href^="#"]');if(ml){if(op)op.open=false;if(ml.getAttribute('href')===location.hash){e.preventDefault();go()}return}const b=e.target.closest('[data-a]');if(!b)return;if(op&&b.closest('.acct'))op.open=false;const a=b.dataset.a,i=+b.dataset.i;
@@ -2278,8 +2288,8 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='lean'){const mx=+$('#leanmax').value;if(mx)leanPlan(mx);else{if(S.mods)delete S.mods[modsKey()];S.perfil.maxEx=0}modMsg='';saveState();render()}
  else if(a==='addset'){const st=draft.ex[i].sets;st.push({kg:st[st.length-1]?.kg||'',r:'',done:false});saveDraft();render()}
  else if(a==='rmset'){draft.ex[i].sets.pop();saveDraft();render()}
- else if(a==='finish'){const s=split()[draft.sid],dur=+($('#dur').value)||(draft.start?Math.max(1,Math.round((Date.now()-draft.start)/6e4)):0);
-  const l={id:Date.now().toString(36),date:todayISO(),sid:draft.sid,letra:s.letra,nome:s.nome,gym:S.gym,dur:Math.min(240,dur),rpe:draft.rpe,nota:draft.nota.slice(0,500),semana:weekInfo(curWeek()).label,cpre:cObj(draft.cpre),cpos:cObj(draft.cpos),ex:draft.ex.map(e=>({v:vid(e.p,e.v),p:e.p,sets:e.sets.filter(x=>x.done).map(x=>({kg:+x.kg||0,r:+x.r||0}))})).filter(e=>e.sets.length)};
+ else if(a==='finish'){const s=split()[draft.sid],dia=lateClamp(draft.dia||todayISO()),late=dia!==todayISO(),dur=+($('#dur').value)||(!late&&draft.start?Math.max(1,Math.round((Date.now()-draft.start)/6e4)):0);
+  const l={id:Date.now().toString(36),date:dia,sid:draft.sid,letra:s.letra,nome:s.nome,gym:S.gym,dur:Math.min(240,dur),rpe:draft.rpe,nota:draft.nota.slice(0,500),semana:weekInfo(curWeek()).label,cpre:cObj(draft.cpre),cpos:cObj(draft.cpos),ex:draft.ex.map(e=>({v:vid(e.p,e.v),p:e.p,sets:e.sets.filter(x=>x.done).map(x=>({kg:+x.kg||0,r:+x.r||0}))})).filter(e=>e.sets.length)};
   lastPRs=findPRs(l,LOGS);lastDay={dur:l.dur,sets:l.ex.reduce((a,e)=>a+e.sets.length,0),cpre:l.cpre,cpos:l.cpos,kcal:[l.cpre,l.cpos].reduce((a,c)=>a+(c&&c.kcal||0),0)};LOGS.push(l);saveLog(l);draft=null;saveDraft();selSid=null;keepAwake(false);$('#timer').hidden=true;clearInterval(tInt);tEnd=0;location.hash='#progresso';if(route==='progresso')render()}
  else if(a==='goal'){S.perfil.obj=b.dataset.k;saveState();selSid=null;if(draft&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}render()}
  else if(a==='gymfull'){S.gymFull=b.checked;saveState();render()}
@@ -2293,7 +2303,7 @@ document.addEventListener('click',e=>{const op=document.querySelector('.acct[ope
  else if(a==='dellog'){const id=b.dataset.id;if(pendingDel===id){delLog(id);pendingDel=null}else pendingDel=id;render()}
  else if(a==='ciopen'){e.preventDefault();ciOpen=true;render()}
  else if(a==='checkin'){ciOpen=false;const sp=split(),tp=ci.tipo,m=tp[0]==='m'&&tp!=='mob'?sp[+tp.slice(1)]:null,dur=Math.min(300,Math.max(0,parseInt(ci.dur)||0));
-  const l={id:Date.now().toString(36),date:ci.data>todayISO()?todayISO():ci.data,tipo:m?'musc':tp,checkin:true,sid:m?m.i:null,letra:m?m.letra:'',nome:m?m.nome:TIPOS[tp],gym:S.gym,dur,rpe:null,nota:'',semana:weekInfo(curWeek()).label,ex:[]};
+  const l={id:Date.now().toString(36),date:lateClamp(ci.data),tipo:m?'musc':tp,checkin:true,sid:m?m.i:null,letra:m?m.letra:'',nome:m?m.nome:TIPOS[tp],gym:S.gym,dur,rpe:null,nota:'',semana:weekInfo(curWeek()).label,ex:[]};
   if(tp==='cardio'){const km=parseFloat(String(ci.km||'').replace(',','.'));l.cardio={mod:ci.mod||'Outro',int:ci.int||'moderada',km:km>0&&km<300?km:null}}
   LOGS.push(l);saveLog(l);if(m&&draft&&draft.sid===m.i&&!draft.ex.some(e=>e.sets.some(x=>x.done))){draft=null;saveDraft()}if(m)selSid=null;ci=null;render()}
  else if(a==='genficha'){if(!canChange())return;if(pendingGen){pendingGen=false;genFicha();selSid=null;if(route!=='hoje'){location.hash='#hoje';return}}else pendingGen=true;render()}
